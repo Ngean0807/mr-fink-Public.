@@ -143,6 +143,7 @@
     "Price": "מחיר",
     "Today": "היום",
     "13F value": "שווי לפי 13F",
+    "Value today": "שווי היום",
     "% of book": "% מהתיק",
     "Combined stake": "חלק הגדולות בחברה",
     "Stake": "חלק מהחברה",
@@ -954,8 +955,8 @@
   P("{Q} value", (m, v) => `שווי ב-${v(m[1])}`);
   P("Added or trimmed means the share count moved by more than 0\\.5%\\. For index funds that mostly reflects fund flows and index changes rather than stock picking\\. Share counts are split-adjusted\\. Price return is the change in the quarter-end price implied by the filings \\(value ÷ shares\\) and excludes dividends and spin-offs\\.", () =>
     "״הגדילו״ או ״הקטינו״ = מספר המניות השתנה ביותר מ-0.5%. בקרנות מדד זה בעיקר כסף שנכנס או יצא מהקרן ושינויים במדד, לא בחירה של מניות. מספרי המניות מתוקנים לפיצולים. שינוי המחיר מחושב מהדוחות (שווי ÷ מניות) בסוף כל רבעון, בלי דיבידנדים ובלי פיצולי חברה.");
-  P("Trailing twelve months from 10-K and 10-Q XBRL data\\. Shading ranks each metric within this list \\(darker is higher\\)\\. P/E, P/S and FCF yield use the {Q} quarter-end price against results for periods ending by then\\. n\\.m\\. means not meaningful: a loss-making base, or a bank or insurer where the ratio does not apply\\.", (m, v) =>
-    `12 החודשים האחרונים, מהדוחות הכספיים (10-K ו-10-Q). הצבע מדרג כל נתון בתוך הרשימה (כהה יותר = גבוה יותר). מכפיל רווח, מכפיל מכירות ותשואת תזרים מחושבים לפי המחיר בסוף ${v(m[1])} מול הדוחות עד אז. ״לא רלוונטי״ = חברה בהפסד, או בנק או חברת ביטוח שהנתון לא מתאים להם.`);
+  P("Trailing twelve months from 10-K and 10-Q XBRL data\\. Shading ranks each metric within this list \\(darker is higher\\)\\. Market cap uses the live price\\. P/E, P/S and FCF yield use the {Q} quarter-end price against results for periods ending by then\\. n\\.m\\. means not meaningful: a loss-making base, or a bank or insurer where the ratio does not apply\\.", (m, v) =>
+    `12 החודשים האחרונים, מהדוחות הכספיים (10-K ו-10-Q). הצבע מדרג כל נתון בתוך הרשימה (כהה יותר = גבוה יותר). שווי השוק לפי המחיר עכשיו. מכפיל רווח, מכפיל מכירות ותשואת תזרים מחושבים לפי המחיר בסוף ${v(m[1])} מול הדוחות עד אז. ״לא רלוונטי״ = חברה בהפסד, או בנק או חברת ביטוח שהנתון לא מתאים להם.`);
   P("Every Form 13F-HR from BlackRock \\((\\d+) registrants\\), Vanguard \\((\\d+) advisers; (.+)", (m) => null);
   P("Stock splits and CUSIP changes are detected from the filings and adjusted, so share counts compare across time\\. Funds and ETFs are identified with OpenFIGI and excluded\\.", () =>
     "פיצולי מניות ושינויי CUSIP מזוהים מהדוחות ומתוקנים, כך שאפשר להשוות מספרי מניות לאורך זמן. קרנות וקרנות סל מזוהות בעזרת OpenFIGI ולא נכללות.");
