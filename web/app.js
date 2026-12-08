@@ -925,6 +925,7 @@
         { key: "px", label: "Price", get: (r) => pxOf(tk(r)), render: (r) => live("px", tk(r)) },
         { key: "day", label: "Today", get: (r) => dayChg(tk(r)), render: (r) => live("pill", tk(r)) });
       head[4].label = "13F value";
+      head.splice(5, 0, { key: "now", label: "Value today", get: (r) => { const p = pxOf(tk(r)); return p ? p * r.shares : null; }, render: (r) => `<b class="v">${live("val", tk(r), r.shares)}</b>` });
       const maxW = Math.max(...view().rows.map((r) => r.value));
       return [...head,
         { key: "weight", label: "% of book", get: (r) => r.value / total, render: (r) => `${pct(r.value / total, 2, false)}<span class="wbar"><i style="width:${(r.value / maxW) * 100}%"></i></span>` },
@@ -956,7 +957,7 @@
     const all = (k) => rows.map((r) => f(r)[k]);
     const heat = (k, sgn) => (r) => { const v = f(r)[k]; return v == null ? '<span class="na">n.m.</span>' : `<span class="${heatClass(all(k), v)}">${pct(v, 1, sgn)}</span>`; };
     return [...head,
-      { key: "mcap", label: "Market cap", get: (r) => f(r).marketCap, render: (r) => (f(r).marketCap ? usd(f(r).marketCap) : '<span class="na">n/a</span>') },
+      { key: "mcap", label: "Market cap", get: (r) => mcapOf(sec(r.cusip).ticker, f(r).sharesOutstanding) || f(r).marketCap, render: (r) => (f(r).sharesOutstanding ? live("mcap", sec(r.cusip).ticker) : '<span class="na">n/a</span>') },
       { key: "rev", label: "Revenue TTM", sep: true, get: (r) => f(r).revenueTTM, render: (r) => usd(f(r).revenueTTM) },
       { key: "revG", label: "Rev. growth", get: (r) => f(r).revenueGrowth, render: heat("revenueGrowth", true) },
       { key: "epsG", label: "EPS growth", get: (r) => f(r).epsGrowth, render: heat("epsGrowth", true) },
@@ -1021,7 +1022,7 @@
     $("foot").innerHTML = {
       overview: "Stake is shares held ÷ shares outstanding (all share classes, as-converted). QoQ net flow is the change in shares valued at the quarter-end price. Select a company for its full page.",
       analytics: "Added or trimmed means the share count moved by more than 0.5%. For index funds that mostly reflects fund flows and index changes rather than stock picking. Share counts are split-adjusted. Price return is the change in the quarter-end price implied by the filings (value ÷ shares) and excludes dividends and spin-offs. <sup>*</sup> Already held when tracking starts in Q1 2017, so the first purchase was earlier.",
-      fundamentals: `Trailing twelve months from 10-K and 10-Q XBRL data. Shading ranks each metric within this list (darker is higher). P/E, P/S and FCF yield use the ${qlabel(D.meta.latest)} quarter-end price against results for periods ending by then. n.m. means not meaningful: a loss-making base, or a bank or insurer where the ratio does not apply.`,
+      fundamentals: `Trailing twelve months from 10-K and 10-Q XBRL data. Shading ranks each metric within this list (darker is higher). Market cap uses the live price. P/E, P/S and FCF yield use the ${qlabel(D.meta.latest)} quarter-end price against results for periods ending by then. n.m. means not meaningful: a loss-making base, or a bank or insurer where the ratio does not apply.`,
     }[state.tab];
     t.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => {
       const k = b.dataset.sort;
