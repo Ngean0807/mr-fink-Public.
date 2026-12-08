@@ -32,6 +32,7 @@
     "Big Three": "שלוש הגדולות",
     "Total assets under management": "סך הנכסים המנוהלים",
     "US-listed stocks in the 13F": "מניות אמריקאיות בדוח ה-13F",
+    "At today’s prices": "לפי המחירים של היום",
     "The 13F covers only US-listed stocks. Bonds, non-US stocks, cash and private funds are not in it. The chart and tables below are the 13F.": "דוח ה-13F כולל רק מניות שנסחרות בארה״ב. אג״ח, מניות מחוץ לארה״ב, מזומן וקרנות פרטיות לא נכללים בו. הגרף והטבלאות למטה מבוססים על ה-13F.",
     "Total AUM (reported)": "סך הנכסים המנוהלים (מדווח)",
     "13F share of AUM": "חלק ה-13F מהנכסים המנוהלים",
@@ -925,6 +926,7 @@
   P("since {Q}", (m, v) => `מאז ${v(m[1])}`);
   P("Top (\\d+), last quarter:", (m) => `${m[1]} הגדולות, ברבעון האחרון:`);
   P("Top (\\d+) at today’s prices:", (m) => `${m[1]} הגדולות לפי המחירים של היום:`);
+  P("Estimate: the top (\\d+) holdings \\({N} of the 13F\\) at today’s prices, the other positions at their {D} value\\.", (m, v) => `הערכה: ${m[1]} האחזקות הגדולות (${v(m[2])} מה-13F) לפי המחירים של היום, ושאר האחזקות לפי השווי ב-${v(m[3])}.`);
   P("{N} added, {N} trimmed", (m, v) => `ב-${v(m[1])} חברות הגדילו, ב-${v(m[2])} הקטינו`);
   P("vs {D}", (m, v) => `מול ${v(m[1])}`);
   P("vs {Q}", (m, v) => `מול ${v(m[1])}`);

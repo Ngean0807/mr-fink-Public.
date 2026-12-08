@@ -220,6 +220,8 @@ def write_company_pages(lite: dict[str, dict], quotes_now: dict) -> None:
         q = {**(day.get(t) or {}), **(quotes_now.get(t) or {})}  # the batch quote is the fresher price
         if day.get(t, {}).get("intraday"):
             q["intraday"] = day[t]["intraday"]
+        if quotes.recent_splits(hist.get(t)):
+            q["splits"] = quotes.recent_splits(hist.get(t))
         (folder / f"{slug}.json").write_text(json.dumps({"security": meta, "history": hist.get(t), "quote": q or None}, separators=(",", ":")))
         written.add(f"{slug}.json")
     for f in folder.glob("*.json"):

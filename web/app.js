@@ -158,6 +158,24 @@
     if (marketOpen() && fresh) return `${priceMode === "realtime" ? "Real-time" : "Delayed up to 5 min"} · ${timeNY(q.time)} ET`;
     return `At close · ${dayNY(q.time)}, ${timeNY(q.time)} ET`;
   }
+  /** New shares per old share for the splits after `asOf` (an ISO date). A share count from a filing made
+   *  before a split is scaled by this before it meets a price quoted after the split. */
+  function splitSince(t, asOf) {
+    const sp = (Q[t] && Q[t].splits) || [];
+    if (!sp.length || !asOf) return 1;
+    const cut = Date.parse(asOf + "T23:59:59Z") / 1000;
+    return sp.reduce((f, [ts, r]) => (ts > cut ? f * r : f), 1);
+  }
+  /** Shares held at the 13F quarter end, valued at today's price. */
+  const heldNow = (t, shares) => { const p = pxOf(t); return p && shares ? p * shares * splitSince(t, D.meta.latest) : null; };
+  /** Market cap at today's price; `asOf` is the date of the share count (the 13F quarter end if not given). */
+  const mcapOf = (t, so, asOf) => { const p = pxOf(t); return p && so ? p * so * splitSince(t, asOf || D.meta.latest) : null; };
+  const mcapNow = (t) => {
+    const f = (bySlug(slugOf(t)) || {}).fundamentals || {};
+    return f.sharesOutstanding ? mcapOf(t, f.sharesOutstanding, f.sharesAsOf) : mcapOf(t, emShares(t));
+  };
+  /** Price change since the 13F quarter end, the quarter-end price carried across any later split. */
+  const since13F = (t, qePrice) => { const p = pxOf(t); return p && qePrice ? (p * splitSince(t, D.meta.latest)) / qePrice - 1 : null; };
   /** Values that move with the market. Rendered once, then patched in place on every tick. */
   function liveVal(kind, t, n) {
     const p = pxOf(t);
@@ -167,11 +185,12 @@
       case "pill": return pill(dayChg(t), { sm: true });
       case "pillLg": return pill(dayChg(t));
       case "chgabs": { const q = Q[t]; if (!q || !q.prevClose || !p) return "—"; const d = p - q.prevClose; return `<span class="${d >= 0 ? "txt-up" : "txt-down"}">${d >= 0 ? "+" : "-"}${price(Math.abs(d)).slice(1)}</span>`; }
-      case "mcap": { const so = f.sharesOutstanding || emShares(t); return p && so ? usd(p * so) : "n/a"; }
+      case "mcap": { const v = mcapNow(t); return v ? usd(v) : "n/a"; }
       case "pe": return p && f.epsTTM > 0 ? mult(p / f.epsTTM) : "—";
-      case "val": return p ? usd(p * n) : "—";
+      case "val": { const v = heldNow(t, n); return v ? usd(v) : "—"; }
       case "stamp": return esc(stamp(t));
       case "mtm": return mtm();
+      case "mtm13f": return mtm13f();
       case "dayr": { const q = Q[t] || {}; return rangeMeter(q.dayLow, q.dayHigh, p); }
       case "yearr": { const [lo, hi] = yearRange(t); return rangeMeter(lo, hi, p); }
       default: return "";
@@ -203,9 +222,19 @@
   function mtm() {
     const v = view();
     let now = 0, then = 0;
-    for (const r of v.rows) { const p = pxOf(sec(r.cusip).ticker); if (!p) continue; now += r.shares * p; then += r.value; }
+    for (const r of v.rows) { const x = heldNow(sec(r.cusip).ticker, r.shares); if (!x) continue; now += x; then += r.value; }
     if (!then) return "—";
     return `<b>${usd(now)}</b> ${pill(now / then - 1, { sm: true })} <span class="muted">vs ${dateL(D.meta.latest)}</span>`;
+  }
+  /** The whole 13F at today's prices: the top holdings repriced, every other position held at its
+   *  quarter-end value (the file carries share counts for the top holdings only). */
+  function mtm13f() {
+    const v = view();
+    const then = v.totals[D.meta.periods.length - 1];
+    let delta = 0, covered = 0;
+    for (const r of v.rows) { const x = heldNow(sec(r.cusip).ticker, r.shares); if (!x) continue; delta += x - r.value; covered += r.value; }
+    if (!covered || !then) return "—";
+    return `<b>${usd(then + delta)}</b> ${pill(delta / then, { sm: true })}`;
   }
   let dirty = new Set(), flushTimer = null, lastChartDraw = 0;
   function setQuote(t, patch, trade = false) {
@@ -232,7 +261,7 @@
     dirty = new Set();
     document.querySelectorAll("[data-live]").forEach((n) => {
       const t = n.dataset.t;
-      if (n.dataset.live !== "mtm" && n.dataset.live !== "stamp" && !changed.has(t)) return;
+      if (!["mtm", "mtm13f", "stamp"].includes(n.dataset.live) && !changed.has(t)) return;
       n.innerHTML = liveVal(n.dataset.live, t, n.dataset.n ? +n.dataset.n : "");
       if (n.dataset.live === "px" && Q[t] && Q[t].dir) {
         n.classList.remove("flash-up", "flash-down");
@@ -610,13 +639,21 @@
   const aumOf = (view) => ((D.meta.aum || {})[view] && D.meta.aum[view].value ? D.meta.aum[view] : null);
   // The headline is the manager's total AUM as it reports it; the 13F (US-listed stocks only, what the
   // chart and tables below are built from) comes under it. Without an AUM figure, the 13F is the headline.
+  // The 13F is valued at quarter-end prices; this line carries it to today's.
+  function mtmLine(v) {
+    const total = v.totals[D.meta.periods.length - 1];
+    const covered = v.rows.reduce((a, r) => a + (pxOf(sec(r.cusip).ticker) ? r.value : 0), 0);
+    if (!covered || !total) return "";
+    return `<div class="figure f13"><span class="f13-label">At today’s prices</span><span data-live="mtm13f" data-t="">${mtm13f()}</span></div>
+          <p class="figure-note">${esc(`Estimate: the top ${v.rows.length} holdings (${pct(covered / total, 0, false)} of the 13F) at today’s prices, the other positions at their ${dateL(D.meta.latest)} value.`)}</p>`;
+  }
   function heroFigure(v, t0, t1, lastFiled) {
     const a = aumOf(state.view);
     const change = `${pill(t1 / t0 - 1)}<span class="figure-chg ${t1 >= t0 ? "txt-up" : "txt-down"}">${usdS(t1 - t0)}</span><span class="muted">${rangeLabel()}</span>`;
     const held = `<p class="figure-note">Holdings as of ${dateL(D.meta.latest)} · last filed ${dateL(lastFiled)}</p>`;
     if (!a) {
       return `<p class="hero-sub">13F reported equity holdings · ${v.positions.toLocaleString("en-US")} securities</p>
-          <div class="figure"><span class="figure-value">${usd(t1)}</span>${change}</div>${held}`;
+          <div class="figure"><span class="figure-value">${usd(t1)}</span>${change}</div>${held}${mtmLine(v)}`;
     }
     const src = state.view === "big3" ? "sum of each manager’s latest report" : a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.source)}</a>` : esc(a.source);
     return `<p class="hero-sub">Total assets under management</p>
@@ -624,6 +661,7 @@
           <p class="figure-note">as of ${dateL(a.asOf)} · ${src}</p>
           <div class="figure f13"><span class="f13-label">US-listed stocks in the 13F</span><b class="f13-value">${usd(t1)}</b><span class="muted">${pct(t1 / a.value, 0, false)} of AUM</span>${change}</div>
           ${held}
+          ${mtmLine(v)}
           <p class="figure-note">The 13F covers only US-listed stocks. Bonds, non-US stocks, cash and private funds are not in it. The chart and tables below are the 13F.</p>`;
   }
   // ---------- rail cards ----------
@@ -925,7 +963,7 @@
         { key: "px", label: "Price", get: (r) => pxOf(tk(r)), render: (r) => live("px", tk(r)) },
         { key: "day", label: "Today", get: (r) => dayChg(tk(r)), render: (r) => live("pill", tk(r)) });
       head[4].label = "13F value";
-      head.splice(5, 0, { key: "now", label: "Value today", get: (r) => { const p = pxOf(tk(r)); return p ? p * r.shares : null; }, render: (r) => `<b class="v">${live("val", tk(r), r.shares)}</b>` });
+      head.splice(5, 0, { key: "now", label: "Value today", get: (r) => heldNow(tk(r), r.shares), render: (r) => `<b class="v">${live("val", tk(r), r.shares)}</b>` });
       const maxW = Math.max(...view().rows.map((r) => r.value));
       return [...head,
         { key: "weight", label: "% of book", get: (r) => r.value / total, render: (r) => `${pct(r.value / total, 2, false)}<span class="wbar"><i style="width:${(r.value / maxW) * 100}%"></i></span>` },
@@ -957,7 +995,7 @@
     const all = (k) => rows.map((r) => f(r)[k]);
     const heat = (k, sgn) => (r) => { const v = f(r)[k]; return v == null ? '<span class="na">n.m.</span>' : `<span class="${heatClass(all(k), v)}">${pct(v, 1, sgn)}</span>`; };
     return [...head,
-      { key: "mcap", label: "Market cap", get: (r) => mcapOf(sec(r.cusip).ticker, f(r).sharesOutstanding) || f(r).marketCap, render: (r) => (f(r).sharesOutstanding ? live("mcap", sec(r.cusip).ticker) : '<span class="na">n/a</span>') },
+      { key: "mcap", label: "Market cap", get: (r) => mcapOf(sec(r.cusip).ticker, f(r).sharesOutstanding, f(r).sharesAsOf) || f(r).marketCap, render: (r) => (f(r).sharesOutstanding ? live("mcap", sec(r.cusip).ticker) : '<span class="na">n/a</span>') },
       { key: "rev", label: "Revenue TTM", sep: true, get: (r) => f(r).revenueTTM, render: (r) => usd(f(r).revenueTTM) },
       { key: "revG", label: "Rev. growth", get: (r) => f(r).revenueGrowth, render: heat("revenueGrowth", true) },
       { key: "epsG", label: "EPS growth", get: (r) => f(r).epsGrowth, render: heat("epsGrowth", true) },
@@ -1085,7 +1123,7 @@
     return emergingAll().filter((r) => {
       const t = r.ticker;
       const p = pxOf(t) || r.price;
-      const mcap = r.sharesOutstanding * p;
+      const mcap = mcapOf(t, r.sharesOutstanding) || r.sharesOutstanding * p;
       const flags = liveFlags(r);
       return p >= f.pmin && p <= f.pmax && mcap >= f.mcapMin && (f.mcap >= 1e10 || mcap <= f.mcap)
         && (f.pattern === "all" || r.pattern === f.pattern)
@@ -1102,7 +1140,7 @@
     ticker: (r) => r.ticker,
     px: (r) => pxOf(r.ticker) || r.price,
     day: (r) => dayChg(r.ticker),
-    mcap: (r) => r.sharesOutstanding * (pxOf(r.ticker) || r.price),
+    mcap: (r) => mcapOf(r.ticker, r.sharesOutstanding) || r.sharesOutstanding * r.price,
     stake: (r) => r.stake,
     stakeChangeQoQ: (r) => r.stakeChangeQoQ,
     stakeChangeYoY: (r) => r.stakeChangeYoY,
@@ -1700,14 +1738,13 @@
     toast(`Downloaded ${rows.length} rows`);
   }
   const pc = (x) => (x == null ? null : x * 100);  // fractions as percent numbers
-  const mcapOf = (t, so) => { const p = pxOf(t); return p && so ? p * so : null; };
   function exportHome() {
     const v = view();
     const total = v.totals[D.meta.periods.length - 1];
     const S = (r) => sec(r.cusip), F = (r) => S(r).fundamentals || {};
     downloadCSV(`${state.view}-top-${v.rows.length}`, [
       ["Rank", (r) => r.rank], ["Ticker", (r) => S(r).ticker], ["Company", (r) => niceName(S(r).name)], ["Sector", (r) => S(r).sector], ["Industry", (r) => S(r).industry],
-      ["Price ($)", (r) => pxOf(S(r).ticker)], ["Today (%)", (r) => pc(dayChg(S(r).ticker))], ["Market cap ($)", (r) => mcapOf(S(r).ticker, F(r).sharesOutstanding)],
+      ["Price ($)", (r) => pxOf(S(r).ticker)], ["Today (%)", (r) => pc(dayChg(S(r).ticker))], ["Market cap ($)", (r) => mcapOf(S(r).ticker, F(r).sharesOutstanding, F(r).sharesAsOf)],
       [`13F value ${D.meta.latest} ($)`, (r) => r.value], ["Shares held", (r) => r.shares], ["% of book", (r) => pc(r.value / total)], ["Stake (%)", (r) => pc(r.ownership)],
       ["QoQ shares (%)", (r) => pc(r.qoq && r.qoq.dSharesPct)], ["QoQ net flow ($)", (r) => r.qoq && r.qoq.trade],
       ["YoY shares (%)", (r) => pc(r.yoy && r.yoy.dSharesPct)], ["YoY net flow ($)", (r) => r.yoy && r.yoy.trade],
@@ -1731,8 +1768,8 @@
   function exportWatch() {
     downloadCSV("watchlist", [
       ["Ticker", (s) => s.ticker], ["Company", (s) => niceName(s.name)], ["Price ($)", (s) => pxOf(s.ticker)], ["Today (%)", (s) => pc(dayChg(s.ticker))],
-      ["Market cap ($)", (s) => mcapOf(s.ticker, ((s.fundamentals || {}).sharesOutstanding) || emShares(s.ticker))],
-      ["Since 13F (%)", (s) => { const p = pxOf(s.ticker); return p && s.price ? pc(p / s.price - 1) : null; }],
+      ["Market cap ($)", (s) => mcapNow(s.ticker)],
+      ["Since 13F (%)", (s) => pc(since13F(s.ticker, s.price))],
     ], watchItems().map((r) => anySec(r.cusip)));
   }
   const exportBtn = (id) => `<button type="button" class="btn export" id="${id}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zm7-18-5.5 5.5 1.42 1.42L11 5.83V16h2V5.83l3.08 3.09 1.42-1.42L12 2z" transform="rotate(180 12 11)"/></svg>Export to Excel</button>`;
@@ -1955,7 +1992,7 @@
     const body = rows.map((r, i) => {
       const href = linkOf(r.ticker);
       const p = pxOf(r.ticker);
-      const mc = p && r.sharesOutstanding ? p * r.sharesOutstanding : null;
+      const mc = mcapOf(r.ticker, r.sharesOutstanding);
       const pe = p && r.epsTTM > 0 ? p / r.epsTTM : null;
       const tk = `<span class="tk" style="--tk:${secColor("Financials")}">${esc(r.ticker)}</span>`;
       return `<tr class="${i === 0 ? "focus" : ""}"><td class="l fz fz-em">${href ? `<a class="co" href="${href}">` : '<span class="co">'}${tk}<span class="co-nm"><b>${esc(niceName(r.name))}</b></span>${href ? "</a>" : "</span>"}</td>
@@ -2060,7 +2097,7 @@
   function renderWatch() {
     const items = watchItems().map((r) => anySec(r.cusip));
     const stake = (s) => { const h = D.securities[s.cusip] && holder(s.cusip, "big3"); const r = emergingAll().find((x) => x.cusip === s.cusip); return h && h.ownership != null ? h.ownership : r ? r.stake : null; };
-    const since = (s) => { const p = pxOf(s.ticker); return p && s.price ? p / s.price - 1 : null; };
+    const since = (s) => since13F(s.ticker, s.price);
     const body = items.map((s) => `<tr data-slug="${slugOf(s.ticker)}">
         <td class="l fz fz-em"><a class="co" href="#t-${slugOf(s.ticker)}">${tkChip(s)}<span class="co-nm"><b>${esc(niceName(s.name))}</b><small>${esc(s.industry || s.sector || "")}</small></span></a></td>
         <td>${live("px", s.ticker)}</td><td>${live("pill", s.ticker)}</td><td>${live("mcap", s.ticker)}</td>
