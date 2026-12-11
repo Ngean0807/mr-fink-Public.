@@ -56,6 +56,7 @@
     "Clear": "ניקוי",
     "Add your holdings above to see who owns them.": "הוסיפו את האחזקות שלכם למעלה כדי לראות מי מחזיק בהן.",
     "at the latest price": "לפי המחיר האחרון",
+    "13F book today": "תיק ה-13F היום",
     "Big Three stake, average": "החלק של שלוש הגדולות, בממוצע",
     "weighted by your holdings": "משוקלל לפי האחזקות שלכם",
     "of the companies you hold": "בחברות שאתם מחזיקים",

@@ -10,7 +10,7 @@ import json
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from . import edgar
@@ -102,6 +102,20 @@ def history(ticker: str) -> dict:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out))
     return out
+
+
+def close_on(hist: dict | None, iso: str | None) -> float | None:
+    """The last daily close on or before a date (ISO), from a history() series; None if there is none."""
+    if not hist or not hist.get("c") or not iso:
+        return None
+    target = date.fromisoformat(iso[:10]).toordinal() - date(1970, 1, 1).toordinal()
+    day, best = hist["d0"], None
+    for gap, c in zip([0] + hist["dd"], hist["c"]):
+        day += gap
+        if day > target:
+            break
+        best = c / 100
+    return best
 
 
 def market_open(now: datetime | None = None) -> bool:

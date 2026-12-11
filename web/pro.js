@@ -123,7 +123,7 @@
       <div class="table-scroll"><table class="tbl pro-tbl pf-tbl">
         <thead><tr><th class="l" scope="col">Company</th><th scope="col">Shares</th><th scope="col">Value</th><th scope="col">Big Three stake</th><th class="l" scope="col">Last quarter, by manager</th><th class="l" scope="col">What it means</th></tr></thead>
         <tbody>${rows.map((r) => `<tr><td class="l">${r.o ? coLink(r.t, r.o.n) : `<span class="co"><span class="tk">${esc(r.t)}</span><span class="co-nm"><small>Not among the Big Three’s positions of $50M or more</small></span></span>`}</td>
-          <td>${r.n ? r.n.toLocaleString("en-US") : "—"}</td><td>${usd(r.val)}</td><td>${r.o && r.o.s != null ? pct(r.o.s, 1, false) : '<span class="na">n/a</span>'}</td>
+          <td>${r.n ? r.n.toLocaleString("en-US") : "—"}</td><td>${r.n && T.pxOf(r.t) ? T.live("pos", r.t, r.n) : usd(r.val)}</td><td>${r.o && r.o.s != null ? pct(r.o.s, 1, false) : '<span class="na">n/a</span>'}</td>
           <td class="l pf-mg">${r.o && r.o.m && Object.keys(r.o.m).length ? MG.filter((id) => r.o.m[id]).map((id) => `<span>${T.dot(id)}${mgCell(r.o, id)}</span>`).join("") : '<span class="na">—</span>'}</td>
           <td class="l pf-why">${interpret(r.o).map((x) => `<span>${esc(x)}</span>`).join("") || '<span class="muted">—</span>'}</td></tr>`).join("")}</tbody>
       </table></div>
@@ -250,6 +250,17 @@
   let guruOpen = null;
   const chg = (r) => (r.st === "new" ? '<span class="act new">New</span>' : r.st === "exited" ? '<span class="act out">Sold out</span>' : r.d != null ? T.pill(r.d, { sm: true }) : "—");
   const gRow = (r, extra = "") => `<tr><td class="l">${r.t ? coLink(r.t, r.n) : `<span class="co"><span class="tk">—</span><span class="co-nm"><b>${esc(T.niceName(r.n))}</b></span></span>`}</td>${extra}</tr>`;
+  // Values from a 13F for the latest quarter end move with today's prices; older filings stay as filed.
+  const gCur = (m) => m.period === T.D.meta.latest;
+  const gVal = (m, r) => (gCur(m) && r.t ? T.live("lv", r.t, r.v) : usd(r.v));
+  /** A manager's whole 13F at today's prices: its largest holdings repriced, the rest moved with the S&P 500. */
+  function guruNow(m) {
+    if (!gCur(m)) return null;
+    let d = 0, cov = 0;
+    for (const r of m.top) { const x = T.liveV(r.t, r.v); if (!x) continue; d += x - r.v; cov += r.v; }
+    if (!cov) return null;
+    return m.total + d + (m.total - cov) * ((T.benchMove(m.period) || 1) - 1);
+  }
   function gurusPage(app) {
     const g = data("gurus", ["gurus", "company"]);
     if (g === undefined) { app.innerHTML = `<div class="main">${loading("famous investors")}</div>`; return; }
@@ -261,7 +272,10 @@
           <nav class="crumbs" aria-label="Breadcrumb"><a href="#gurus">Famous investors</a><span aria-hidden="true">›</span><span>${esc(m.name)}</span></nav>
           <h1>${esc(m.name)}</h1>
           <p class="hero-sub">${esc(m.person)} · ${esc(m.style)}</p>
-          <div class="figure"><span class="figure-value">${usd(m.total)}</span><span class="muted">in ${m.positions.toLocaleString("en-US")} US-listed positions, 13F for ${T.qlabel(m.period)} (filed ${dateL(m.filed)})</span></div>
+          ${guruNow(m)
+            ? `<div class="figure"><span class="figure-value">${usd(guruNow(m))}</span>${T.pill(guruNow(m) / m.total - 1, { sm: true })}<span class="muted">at today’s prices</span></div>
+          <p class="figure-note"><b>${usd(m.total)}</b> <span>in ${m.positions.toLocaleString("en-US")} US-listed positions, 13F for ${T.qlabel(m.period)} (filed ${dateL(m.filed)})</span></p>`
+            : `<div class="figure"><span class="figure-value">${usd(m.total)}</span><span class="muted">in ${m.positions.toLocaleString("en-US")} US-listed positions, 13F for ${T.qlabel(m.period)} (filed ${dateL(m.filed)})</span></div>`}
         </div>
         <section class="section" aria-labelledby="gu-b"><div class="section-head"><h2 id="gu-b">Biggest buys in ${T.qlabel(m.period)}</h2></div>
           <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th scope="col">Bought</th><th scope="col">Change in shares</th><th scope="col">% of book</th></tr></thead>
@@ -270,8 +284,8 @@
           <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th scope="col">Sold</th><th scope="col">Change in shares</th><th scope="col">% of book</th></tr></thead>
           <tbody>${m.sells.map((r) => gRow(r, `<td>${signed(r.f, usdS)}</td><td>${chg(r)}</td><td>${r.w ? pct(r.w, 1, false) : "—"}</td>`)).join("") || '<tr><td colspan="4" class="na l">None</td></tr>'}</tbody></table></div></section>
         <section class="section" aria-labelledby="gu-t"><div class="section-head"><h2 id="gu-t">Largest holdings</h2></div>
-          <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th scope="col">Value</th><th scope="col">% of book</th><th scope="col">Last quarter</th></tr></thead>
-          <tbody>${m.top.map((r) => gRow(r, `<td>${usd(r.v)}</td><td>${pct(r.w, 1, false)}</td><td>${chg(r)}</td>`)).join("")}</tbody></table></div>
+          <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th scope="col">Value today</th><th scope="col">% of book</th><th scope="col">Last quarter</th></tr></thead>
+          <tbody>${m.top.map((r) => gRow(r, `<td>${gVal(m, r)}</td><td>${pct(r.w, 1, false)}</td><td>${chg(r)}</td>`)).join("")}</tbody></table></div>
           <p class="foot">From ${esc(m.name)}’s Form 13F on SEC EDGAR (US-listed stocks and options are reported; options are left out), compared with ${m.prevPeriod ? T.qlabel(m.prevPeriod) : "the previous quarter"}. A 13F is filed up to 45 days after the quarter ends.</p></section>
       </div>`;
       return;
@@ -288,8 +302,8 @@
       <section class="section" aria-labelledby="gu-d"><div class="section-head"><div><h2 id="gu-d">Activist stakes (Schedule 13D)</h2><p class="note">A 13D is filed within days of crossing 5% of a company with intent to influence it; an amendment means the stake or the plan changed</p></div></div>
         <div class="list wrap">${g.d13.slice(0, 20).map((d) => `<a href="${esc(d.url)}" target="_blank" rel="noopener"><span class="badge frep">${d.amend ? "13D/A" : "13D"}</span><span class="nm"><b>${esc(D13[d.g])} · ${esc(T.niceName(d.name))}${d.t ? ` (${esc(d.t)})` : ""}</b><small>${d.amend ? "Amended its stake" : "New 5%+ stake"} · ${dateL(d.filed)}</small></span><span class="rt muted">${ago(d.filed + "T12:00:00Z")}</span></a>`).join("")}</div></section>
       <section class="section" aria-labelledby="gu-m"><div class="section-head"><h2 id="gu-m">The managers</h2></div>
-        <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Manager</th><th class="l" scope="col">Style</th><th scope="col">13F book</th><th scope="col">Quarter</th><th class="l" scope="col">Largest holding</th><th class="l" scope="col">Biggest buy</th></tr></thead>
-        <tbody>${g.managers.map((x) => `<tr data-href="#gurus/${x.id}"><td class="l"><a href="#gurus/${x.id}"><b>${esc(x.name)}</b></a><br><small class="muted">${esc(x.person)}</small></td><td class="l">${esc(x.style)}</td><td>${usd(x.total)}</td><td>${T.qlabel(x.period)}</td><td class="l">${x.top[0] ? `${esc(x.top[0].t || T.niceName(x.top[0].n))} <span class="muted">${pct(x.top[0].w, 0, false)}</span>` : "—"}</td><td class="l">${x.buys[0] ? `${esc(x.buys[0].t || T.niceName(x.buys[0].n))} <span class="muted">${usdS(x.buys[0].f)}</span>` : "—"}</td></tr>`).join("")}</tbody></table></div>
+        <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Manager</th><th class="l" scope="col">Style</th><th scope="col">13F book today</th><th scope="col">Quarter</th><th class="l" scope="col">Largest holding</th><th class="l" scope="col">Biggest buy</th></tr></thead>
+        <tbody>${g.managers.map((x) => `<tr data-href="#gurus/${x.id}"><td class="l"><a href="#gurus/${x.id}"><b>${esc(x.name)}</b></a><br><small class="muted">${esc(x.person)}</small></td><td class="l">${esc(x.style)}</td><td>${usd(guruNow(x) || x.total)}</td><td>${T.qlabel(x.period)}</td><td class="l">${x.top[0] ? `${esc(x.top[0].t || T.niceName(x.top[0].n))} <span class="muted">${pct(x.top[0].w, 0, false)}</span>` : "—"}</td><td class="l">${x.buys[0] ? `${esc(x.buys[0].t || T.niceName(x.buys[0].n))} <span class="muted">${usdS(x.buys[0].f)}</span>` : "—"}</td></tr>`).join("")}</tbody></table></div>
         <p class="foot">From each manager’s latest Form 13F on SEC EDGAR, compared with the quarter before. Activist 13D filings from the managers’ own SEC filing history, last 12 months. Not investment advice.</p></section>
     </div>`;
     app.querySelectorAll("tr[data-href]").forEach((tr) => tr.addEventListener("click", (e) => { if (!e.target.closest("a")) location.hash = tr.dataset.href.slice(1); }));
@@ -304,8 +318,8 @@
     if (!holds.length && !d.length) return "";
     return `<section class="section" aria-labelledby="co-gu">
       <div class="section-head"><h2 id="co-gu">Famous investors</h2><a class="note" href="#gurus">All famous investors</a></div>
-      ${holds.length ? `<div class="table-scroll flat"><table class="own-table"><thead><tr><th class="l" scope="col">Manager</th><th scope="col">Value</th><th scope="col">% of its book</th><th scope="col">Last quarter</th></tr></thead>
-      <tbody>${holds.map(({ m, r }) => `<tr><td class="l"><a href="#gurus/${m.id}">${esc(m.name)}</a> <small class="muted">${esc(m.person)}</small></td><td>${usd(r.v)}</td><td>${r.w ? pct(r.w, 1, false) : "—"}</td><td>${chg(r)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${holds.length ? `<div class="table-scroll flat"><table class="own-table"><thead><tr><th class="l" scope="col">Manager</th><th scope="col">Value today</th><th scope="col">% of its book</th><th scope="col">Last quarter</th></tr></thead>
+      <tbody>${holds.map(({ m, r }) => `<tr><td class="l"><a href="#gurus/${m.id}">${esc(m.name)}</a> <small class="muted">${esc(m.person)}</small></td><td>${r.v ? gVal(m, r) : "—"}</td><td>${r.w ? pct(r.w, 1, false) : "—"}</td><td>${chg(r)}</td></tr>`).join("")}</tbody></table></div>` : ""}
       ${d.length ? `<p class="foot">${d.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(g.managers.find((m) => m.id === x.g)?.name || x.g)}: ${x.amend ? "13D amendment" : "new 13D stake"}, ${dateL(x.filed)}</a>`).join(" · ")}</p>` : ""}
     </section>`;
   });
@@ -321,7 +335,16 @@
     const price = (r) => { const p = T.pxOf(r.t) || r.price; return p == null ? "—" : ilsOn && fx ? "₪" + (p * fx).toFixed(2) : "$" + p.toFixed(2); };
     const day = (r) => { const p = T.pxOf(r.t) || r.price; return p && r.prev ? T.pill(p / r.prev - 1, { sm: true }) : "—"; };
     const G = (data("gurus", ["israel"]) || { managers: [] }).managers;
-    const held = d.rows.filter((r) => r.own).reduce((a, r) => a + r.own.v, 0);
+    // Big Three holdings are from the latest 13F: carried to today's price where there is one.
+    const ownSh = (r) => Object.values(r.own.m || {}).reduce((a, x) => a + ((x && x[0]) || 0), 0);
+    const ownV = (r) => {
+      const qe = ownSh(r) ? r.own.v / ownSh(r) : null;
+      const live = T.liveV(r.t, r.own.v, qe);
+      if (live) return live;
+      const k = qe && r.price ? r.price / qe : null;  // the file's own price when the page has no quote
+      return k && k > 1 / 3 && k < 3 ? r.own.v * k : r.own.v;
+    };
+    const held = d.rows.filter((r) => r.own).reduce((a, r) => a + ownV(r), 0);
     const rows = d.rows.slice().sort((a, b) => ((b.own && b.own.v) || 0) - ((a.own && a.own.v) || 0));
     app.innerHTML = `<div class="main">
       <div class="hero">
@@ -332,7 +355,7 @@
       </div>
       <div class="table-scroll"><table class="tbl pro-tbl">
         <thead><tr><th class="l" scope="col">Company</th><th class="l" scope="col">Field</th><th scope="col">Price</th><th scope="col">Today</th><th scope="col">Big Three hold</th><th scope="col">Stake</th><th class="l" scope="col">Last quarter</th><th class="l" scope="col">Famous investors</th></tr></thead>
-        <tbody>${rows.map((r) => `<tr><td class="l">${coLink(r.t, r.n)}</td><td class="l">${esc(r.f)}</td><td>${price(r)}</td><td>${day(r)}</td><td>${r.own ? money(r.own.v) : '<span class="na">—</span>'}</td><td>${r.own && r.own.s != null ? pct(r.own.s, 1, false) : '<span class="na">n/a</span>'}</td>
+        <tbody>${rows.map((r) => `<tr><td class="l">${coLink(r.t, r.n)}</td><td class="l">${esc(r.f)}</td><td>${!ilsOn && T.pxOf(r.t) ? T.live("px", r.t) : price(r)}</td><td>${!ilsOn && T.pxOf(r.t) && T.Q[r.t].prevClose ? T.live("pill", r.t) : day(r)}</td><td>${!r.own ? '<span class="na">—</span>' : ilsOn || !T.pxOf(r.t) || !ownSh(r) ? money(ownV(r)) : T.live("val", r.t, ownSh(r))}</td><td>${r.own && r.own.s != null ? pct(r.own.s, 1, false) : '<span class="na">n/a</span>'}</td>
           <td class="l pf-why">${r.own ? interpret(r.own).map((x) => `<span>${esc(x)}</span>`).join("") || (r.own.q != null ? T.pill(r.own.q, { sm: true }) : "—") : d.ownersPending ? '<span class="muted">Ownership data is being added</span>' : '<span class="muted">Below $50M held</span>'}</td>
           <td class="l wrapc">${r.famous.map((id) => { const m = G.find((x) => x.id === id); return m ? `<a href="#gurus/${id}">${esc(m.name)}</a>` : ""; }).join(", ") || "—"}</td></tr>`).join("")}</tbody>
       </table></div>

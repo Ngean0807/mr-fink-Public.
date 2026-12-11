@@ -328,7 +328,10 @@ def build(log=print) -> dict:
         elif t in NO_SECURITIES:
             row["note"], row["noteUrl"] = NO_SECURITIES[t]
         try:
-            row["ret1y"], row["ytd"], row["spark"] = _returns(quotes.history(t))
+            h = quotes.history(t)
+            row["ret1y"], row["ytd"], row["spark"] = _returns(h)
+            if row.get("netAssets") and row.get("period"):  # the page moves net assets with the price since
+                row["periodPrice"] = quotes.close_on(h, row["period"])
         except Exception as e:
             log(f"  price history unavailable for {t}: {e}")
         q = live.get(t) or {}
