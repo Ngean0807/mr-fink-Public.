@@ -26,14 +26,25 @@ class LiveBookTest(unittest.TestCase):
         books["big3"] = {q: {"A": [30, 3000.0], "B": [5, 50.0], "B2": [5, 50.0], "C": [1, 1.0]}}
         named = {"A": {"ticker": "AAA"}, "B": {"ticker": "BBB"}}
         figi = {"B2": {"ticker": "BBB"}, "C": {"ticker": "CC/B"}}
-        b = live_book(books, q, figi, named, cover=0.99)
+        b = live_book(books, q, figi, named, cache={}, cover=0.99)
         self.assertEqual(b["asOf"], q)
         self.assertEqual(b["t"], ["AAA", "BBB"])  # two classes of BBB merged; C falls past 99%
         self.assertEqual(b["p"], [100.0, 10.0])
         self.assertEqual(b["s"]["blackrock"], [10, 5])
         self.assertEqual(b["s"]["vanguard"], [20, 5])
-        full = live_book(books, q, figi, named, cover=1.0)
+        full = live_book(books, q, figi, named, cache={}, cover=1.0)
         self.assertEqual(full["t"], ["AAA", "BBB", "CC.B"])
+        self.assertEqual(full["cover"], 1.0)
+
+    def test_untickered_positions_do_not_count_toward_cover(self):
+        q = "2026-09-30"
+        books = {"blackrock": {q: {"X": [1, 500.0], "A": [10, 300.0], "B": [10, 200.0]}}}
+        books["big3"] = books["blackrock"]
+        cache = {"B": {"ticker": "BBB", "type": "Common Stock"}, "X": {"ticker": "XX", "type": "Corp"}}
+        b = live_book(books, q, {}, {"A": {"ticker": "AAA"}}, cache=cache, cover=0.5)
+        # X (no stock ticker) is skipped and does not count: A alone is 30%, so B is added too.
+        self.assertEqual(b["t"], ["AAA", "BBB"])
+        self.assertEqual(b["cover"], 0.5)
 
 
 if __name__ == "__main__":
