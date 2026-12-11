@@ -185,9 +185,9 @@ def closes_on_date(tickers: list[str], iso: str, log=print) -> dict:
     20 tickers a request. Cached for the day: the 13F quarter end does not move, only later splits do.
     Today's price ÷ this close is the move since that date, whatever splits came in between."""
     path = edgar.CACHE_DIR / "prices" / f"closes-{iso}.json"
-    cached = {}
-    if path.exists() and time.time() - path.stat().st_mtime < 20 * 3600:
-        cached = json.loads(path.read_text())
+    cached = json.loads(path.read_text()) if path.exists() else {}
+    if time.time() - cached.get("_at", 0) > 20 * 3600:  # refetched daily, for splits since; additions keep the time
+        cached = {"_at": time.time()}
     want = [t for t in tickers if t not in cached]
     if want:
         day = date.fromisoformat(iso[:10])
@@ -215,7 +215,7 @@ def closes_on_date(tickers: list[str], iso: str, log=print) -> dict:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(cached))
         log(f"Closes on {iso}: {sum(1 for t in want if got.get(t))}/{len(want)} new tickers")
-    return {t: cached[t] for t in tickers if cached.get(t)}
+    return {t: cached[t] for t in tickers if t != "_at" and cached.get(t)}
 
 
 def build(tickers: list[str], log=print) -> tuple[dict, dict]:

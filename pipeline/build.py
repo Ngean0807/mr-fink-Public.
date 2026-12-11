@@ -201,6 +201,30 @@ def peer_row(c: str, meta: dict) -> dict:
             "revenueTTM": f.get("revenueTTM"), "netIncomeTTM": f.get("netIncomeTTM"), "epsTTM": f.get("epsTTM"), "roe": f.get("roe")}
 
 
+def map_small_positions(books_with_big3: dict, latest: str, figi: dict, named: dict, per_run: int = 100,
+                        retry_days: int = 7, log=print) -> int:
+    """Map a few more of the Big Three's untickered CUSIPs to tickers each run, largest first, so the
+    whole 13F can be priced live (the ownership index maps only positions of $50M or more). OpenFIGI
+    allows 25 anonymous requests a minute, so at most `per_run` CUSIPs a run; a miss is retried after
+    `retry_days`. Returns how many are left."""
+    cache = edgar.load_artifact("openfigi.json.gz") or {}
+    tried = edgar.load_artifact("openfigi_tried.json.gz") or {}
+    today = date.today()
+    b3 = books_with_big3["big3"][latest]
+    todo = [c for c, _ in sorted(b3.items(), key=lambda kv: -kv[1][1])
+            if c not in named and not (figi.get(c) or {}).get("ticker") and not (cache.get(c) or {}).get("ticker")
+            and (c not in tried or (today - date.fromisoformat(tried[c])).days >= retry_days)]
+    if not todo:
+        return 0
+    batch = todo[:per_run]
+    securities.map_cusips(batch)
+    tried.update({c: today.isoformat() for c in batch})
+    edgar.save_artifact("openfigi_tried.json.gz", tried)
+    (edgar.CACHE_DIR / "save-now").write_text("openfigi")  # keep the progress: the cache is otherwise saved hourly
+    log(f"Mapped {len(batch)} more 13F CUSIPs; {len(todo) - len(batch)} left")
+    return len(todo) - len(batch)
+
+
 def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cache: dict | None = None,
               cover: float = 1.0, cap: int = 10000) -> dict:
     """The Big Three's latest 13F as share counts by ticker, largest positions first, until the positions
@@ -507,6 +531,10 @@ def main() -> None:
     except Exception as e:
         print(f"Ownership index skipped: {e}")
     # After the ownership index, which fills the OpenFIGI cache this draws tickers from.
+    try:
+        map_small_positions(books_with_big3, latest, figi, {**lite, **sec_meta})
+    except Exception as e:
+        print(f"Small-position mapping skipped: {e}")
     book13f = live_book(books_with_big3, latest, figi, {**lite, **sec_meta})
     print(f"Repricing list: {len(book13f['t'])} tickers, {book13f['cover']:.0%} of the Big Three's 13F")
     warnings = audit.check(out_views, latest, period_list)

@@ -47,5 +47,25 @@ class LiveBookTest(unittest.TestCase):
         self.assertEqual(b["cover"], 0.5)
 
 
+class MapSmallTest(unittest.TestCase):
+    def test_maps_largest_untickered_and_skips_recent_misses(self):
+        import tempfile
+        from datetime import date
+        from pathlib import Path
+        from unittest import mock
+        from pipeline import build, edgar, securities
+        q = "2026-09-30"
+        b3 = {"A": [1, 900.0], "B": [1, 500.0], "C": [1, 300.0], "D": [1, 100.0]}
+        books = {"big3": {q: b3}}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(edgar, "CACHE_DIR", Path(tmp)):
+            edgar.save_artifact("openfigi.json.gz", {"B": {"ticker": "BBB"}})
+            edgar.save_artifact("openfigi_tried.json.gz", {"C": date.today().isoformat()})
+            with mock.patch.object(securities, "map_cusips") as m:
+                left = build.map_small_positions(books, q, {}, {"A": {"ticker": "AAA"}}, per_run=1, log=lambda *a: None)
+            m.assert_called_once_with(["D"])  # A named, B mapped, C missed today
+            self.assertEqual(left, 0)
+            self.assertTrue((Path(tmp) / "save-now").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
