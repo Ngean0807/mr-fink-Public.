@@ -201,23 +201,36 @@ def peer_row(c: str, meta: dict) -> dict:
             "revenueTTM": f.get("revenueTTM"), "netIncomeTTM": f.get("netIncomeTTM"), "epsTTM": f.get("epsTTM"), "roe": f.get("roe")}
 
 
-def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cover: float = 0.98, cap: int = 1500) -> dict:
-    """The Big Three's latest 13F as share counts by ticker, largest positions first, until they cover
-    `cover` of the combined book (at most `cap` tickers), with each ticker's quarter-end price.
-    The page values these at today's prices; whatever is left moves with the S&P 500."""
+def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cache: dict | None = None,
+              cover: float = 0.98, cap: int = 1500) -> dict:
+    """The Big Three's latest 13F as share counts by ticker, largest positions first, until the positions
+    with a ticker cover `cover` of the combined book (at most `cap` tickers), with each ticker's
+    quarter-end price. The page values these at today's prices; whatever is left moves with the S&P 500.
+    Tickers come from the named securities, this run's OpenFIGI map, then the OpenFIGI cache that the
+    ownership index fills (stocks and ETFs only)."""
+    if cache is None:
+        cache = edgar.load_artifact("openfigi.json.gz") or {}
     b3 = books_with_big3["big3"][latest]
     total = sum(r[1] for r in b3.values()) or 1
     mids = [m for m in books_with_big3 if m != "big3"]
+
+    def ticker(c: str) -> str | None:
+        if named.get(c):
+            return named[c]["ticker"]
+        f = figi.get(c) or cache.get(c) or {}
+        if not f.get("ticker") or (c not in figi and f.get("type") not in owners.STOCK_TYPES | {"ETP"}):
+            return None
+        return securities.display_ticker(f["ticker"])
+
     by_t: dict[str, list] = {}
     acc = 0.0
     for c, row in sorted(b3.items(), key=lambda kv: -kv[1][1]):
         if acc >= cover * total or len(by_t) >= cap:
             break
-        acc += row[1]
-        meta = named.get(c)
-        t = meta["ticker"] if meta else (securities.display_ticker(figi[c]["ticker"]) if (figi.get(c) or {}).get("ticker") else None)
+        t = ticker(c)
         if not t or row[0] <= 0 or row[1] <= 0:
             continue
+        acc += row[1]
         x = by_t.setdefault(t, [0, 0.0, {m: 0 for m in mids}])
         x[0] += row[0]
         x[1] += row[1]
@@ -225,7 +238,8 @@ def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cover
             x[2][m] += (books_with_big3[m][latest].get(c) or [0, 0])[0]
     ts = list(by_t)
     return {"asOf": latest, "t": ts, "p": [round(by_t[t][1] / by_t[t][0], 4) for t in ts],
-            "s": {m: [round(by_t[t][2][m]) for t in ts] for m in mids}}
+            "s": {m: [round(by_t[t][2][m]) for t in ts] for m in mids},
+            "cover": round(acc / total, 4)}
 
 
 def write_company_pages(lite: dict[str, dict], quotes_now: dict) -> None:
@@ -487,14 +501,14 @@ def main() -> None:
             for r in side:
                 r["style"] = style.classify(r.get("status"), r.get("dSharesPct"), base)
 
-    named = {**lite, **sec_meta}
-    book13f = live_book(books_with_big3, latest, figi, named)
-    print(f"Repricing list: {len(book13f['t'])} tickers")
 
     try:  # every Big Three position of $50M or more, by ticker (portfolio X-ray, Israel page, Ask)
         owners.build(books, latest, prev, figi)
     except Exception as e:
         print(f"Ownership index skipped: {e}")
+    # After the ownership index, which fills the OpenFIGI cache this draws tickers from.
+    book13f = live_book(books_with_big3, latest, figi, {**lite, **sec_meta})
+    print(f"Repricing list: {len(book13f['t'])} tickers, {book13f['cover']:.0%} of the Big Three's 13F")
     warnings = audit.check(out_views, latest, period_list)
     # The fingerprint changes whenever any filing behind the page changes; the browser polls
     # status.json and reloads the data only when it differs.
