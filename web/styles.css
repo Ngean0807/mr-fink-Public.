@@ -140,6 +140,8 @@ button { font: inherit; color: inherit; }
 .chip[aria-current="page"], .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
 .chip .sw { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .chip small { font: 400 12px var(--font-body); color: inherit; opacity: .8; }
+.chip small.chip-chg { opacity: 1; font-weight: 600; margin-inline-start: -2px; }
+.chip small.chip-chg:empty { display: none; }
 
 .tapebar { border-bottom: 1px solid var(--line); background: var(--surface); }
 .tape {
