@@ -201,6 +201,33 @@ def peer_row(c: str, meta: dict) -> dict:
             "revenueTTM": f.get("revenueTTM"), "netIncomeTTM": f.get("netIncomeTTM"), "epsTTM": f.get("epsTTM"), "roe": f.get("roe")}
 
 
+def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cover: float = 0.98, cap: int = 1500) -> dict:
+    """The Big Three's latest 13F as share counts by ticker, largest positions first, until they cover
+    `cover` of the combined book (at most `cap` tickers), with each ticker's quarter-end price.
+    The page values these at today's prices; whatever is left moves with the S&P 500."""
+    b3 = books_with_big3["big3"][latest]
+    total = sum(r[1] for r in b3.values()) or 1
+    mids = [m for m in books_with_big3 if m != "big3"]
+    by_t: dict[str, list] = {}
+    acc = 0.0
+    for c, row in sorted(b3.items(), key=lambda kv: -kv[1][1]):
+        if acc >= cover * total or len(by_t) >= cap:
+            break
+        acc += row[1]
+        meta = named.get(c)
+        t = meta["ticker"] if meta else (securities.display_ticker(figi[c]["ticker"]) if (figi.get(c) or {}).get("ticker") else None)
+        if not t or row[0] <= 0 or row[1] <= 0:
+            continue
+        x = by_t.setdefault(t, [0, 0.0, {m: 0 for m in mids}])
+        x[0] += row[0]
+        x[1] += row[1]
+        for m in mids:
+            x[2][m] += (books_with_big3[m][latest].get(c) or [0, 0])[0]
+    ts = list(by_t)
+    return {"asOf": latest, "t": ts, "p": [round(by_t[t][1] / by_t[t][0], 4) for t in ts],
+            "s": {m: [round(by_t[t][2][m]) for t in ts] for m in mids}}
+
+
 def write_company_pages(lite: dict[str, dict], quotes_now: dict) -> None:
     """One file per Emerging company outside the main data: profile, price history, intraday."""
     folder = OUT.with_name("co")
@@ -220,6 +247,8 @@ def write_company_pages(lite: dict[str, dict], quotes_now: dict) -> None:
         q = {**(day.get(t) or {}), **(quotes_now.get(t) or {})}  # the batch quote is the fresher price
         if day.get(t, {}).get("intraday"):
             q["intraday"] = day[t]["intraday"]
+        if quotes.recent_splits(hist.get(t)):
+            q["splits"] = quotes.recent_splits(hist.get(t))
         (folder / f"{slug}.json").write_text(json.dumps({"security": meta, "history": hist.get(t), "quote": q or None}, separators=(",", ":")))
         written.add(f"{slug}.json")
     for f in folder.glob("*.json"):
@@ -458,6 +487,10 @@ def main() -> None:
             for r in side:
                 r["style"] = style.classify(r.get("status"), r.get("dSharesPct"), base)
 
+    named = {**lite, **sec_meta}
+    book13f = live_book(books_with_big3, latest, figi, named)
+    print(f"Repricing list: {len(book13f['t'])} tickers")
+
     try:  # every Big Three position of $50M or more, by ticker (portfolio X-ray, Israel page, Ask)
         owners.build(books, latest, prev, figi)
     except Exception as e:
@@ -484,6 +517,9 @@ def main() -> None:
     data = {
         "meta": {
             "aum": aum_now,
+            # Each manager's 13F, largest positions first, as shares by ticker with the quarter-end
+            # price: the page values them at today's prices (13F and AUM at today's prices).
+            "book13f": book13f,
             "app": "Trintel",
             "generatedAt": now,
             "fingerprint": fingerprint,
@@ -517,8 +553,13 @@ def main() -> None:
     tickers = sorted({m["ticker"] for m in sec_meta.values()} | {"SPY"})  # SPY: the chart's S&P 500 comparison
     quote_data, price_history = quotes.build(tickers)
     # Emerging names without a full company page still need a price on first paint.
-    light = sorted(({r["ticker"] for r in emerging_rows} | {m["ticker"] for m in lite.values()}) - set(quote_data["quotes"]))
+    light = sorted(({r["ticker"] for r in emerging_rows} | {m["ticker"] for m in lite.values()} | set(book13f["t"])) - set(quote_data["quotes"]))
     quote_data["quotes"].update(quotes.batch_quotes(light))
+    # The S&P 500 (SPY) on the 13F quarter end and on each AUM report date: the page moves the
+    # positions it has no price for, and the AUM from its report date, with the index.
+    spy = price_history.get("SPY")
+    bench_dates = {latest} | {a["asOf"] for a in aum_now.values() if a.get("asOf")}
+    data["meta"]["bench"] = {"t": "SPY", "c": {d: quotes.close_on(spy, d) for d in sorted(bench_dates) if quotes.close_on(spy, d)}}
     # The page ships without intraday series (they are in quotes.json, loaded for 1D/5D charts).
     data["quotes"] = {**quote_data, "quotes": {t: {k: v for k, v in q.items() if k != "intraday"} for t, q in quote_data["quotes"].items()}}
     OUT.parent.mkdir(parents=True, exist_ok=True)

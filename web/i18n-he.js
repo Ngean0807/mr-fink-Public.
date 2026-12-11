@@ -32,8 +32,15 @@
     "Big Three": "שלוש הגדולות",
     "Total assets under management": "סך הנכסים המנוהלים",
     "US-listed stocks in the 13F": "מניות אמריקאיות בדוח ה-13F",
+    "At today’s prices": "לפי המחירים של היום",
     "The 13F covers only US-listed stocks. Bonds, non-US stocks, cash and private funds are not in it. The chart and tables below are the 13F.": "דוח ה-13F כולל רק מניות שנסחרות בארה״ב. אג״ח, מניות מחוץ לארה״ב, מזומן וקרנות פרטיות לא נכללים בו. הגרף והטבלאות למטה מבוססים על ה-13F.",
     "Total AUM (reported)": "סך הנכסים המנוהלים (מדווח)",
+    "Total AUM today": "סך הנכסים המנוהלים היום",
+    "13F value today": "שווי ה-13F היום",
+    "At quarter-end prices": "לפי המחירים בסוף הרבעון",
+    "since the reports": "מאז הדיווחים",
+    "at today’s prices": "לפי המחירים של היום",
+    "The AUM adds the change in its stocks since the report date; bonds and cash stay at the reported value.": "סך הנכסים כולל את השינוי במניות מאז מועד הדיווח; אג״ח ומזומן נשארים לפי הערך המדווח.",
     "13F share of AUM": "חלק ה-13F מהנכסים המנוהלים",
     "sum of each manager’s latest report": "סכום הדיווח האחרון של כל מנהלת",
     "Vanguard (company announcement)": "ואנגארד (הודעת החברה)",
@@ -925,6 +932,7 @@
   P("since {Q}", (m, v) => `מאז ${v(m[1])}`);
   P("Top (\\d+), last quarter:", (m) => `${m[1]} הגדולות, ברבעון האחרון:`);
   P("Top (\\d+) at today’s prices:", (m) => `${m[1]} הגדולות לפי המחירים של היום:`);
+  P("Estimate: the top (\\d+) holdings \\({N} of the 13F\\) at today’s prices, the other positions at their {D} value\\.", (m, v) => `הערכה: ${m[1]} האחזקות הגדולות (${v(m[2])} מה-13F) לפי המחירים של היום, ושאר האחזקות לפי השווי ב-${v(m[3])}.`);
   P("{N} added, {N} trimmed", (m, v) => `ב-${v(m[1])} חברות הגדילו, ב-${v(m[2])} הקטינו`);
   P("vs {D}", (m, v) => `מול ${v(m[1])}`);
   P("vs {Q}", (m, v) => `מול ${v(m[1])}`);
@@ -955,8 +963,8 @@
   P("{Q} value", (m, v) => `שווי ב-${v(m[1])}`);
   P("Added or trimmed means the share count moved by more than 0\\.5%\\. For index funds that mostly reflects fund flows and index changes rather than stock picking\\. Share counts are split-adjusted\\. Price return is the change in the quarter-end price implied by the filings \\(value ÷ shares\\) and excludes dividends and spin-offs\\.", () =>
     "״הגדילו״ או ״הקטינו״ = מספר המניות השתנה ביותר מ-0.5%. בקרנות מדד זה בעיקר כסף שנכנס או יצא מהקרן ושינויים במדד, לא בחירה של מניות. מספרי המניות מתוקנים לפיצולים. שינוי המחיר מחושב מהדוחות (שווי ÷ מניות) בסוף כל רבעון, בלי דיבידנדים ובלי פיצולי חברה.");
-  P("Trailing twelve months from 10-K and 10-Q XBRL data\\. Shading ranks each metric within this list \\(darker is higher\\)\\. Market cap uses the live price\\. P/E, P/S and FCF yield use the {Q} quarter-end price against results for periods ending by then\\. n\\.m\\. means not meaningful: a loss-making base, or a bank or insurer where the ratio does not apply\\.", (m, v) =>
-    `12 החודשים האחרונים, מהדוחות הכספיים (10-K ו-10-Q). הצבע מדרג כל נתון בתוך הרשימה (כהה יותר = גבוה יותר). שווי השוק לפי המחיר עכשיו. מכפיל רווח, מכפיל מכירות ותשואת תזרים מחושבים לפי המחיר בסוף ${v(m[1])} מול הדוחות עד אז. ״לא רלוונטי״ = חברה בהפסד, או בנק או חברת ביטוח שהנתון לא מתאים להם.`);
+  P("Trailing twelve months from 10-K and 10-Q XBRL data\\. Shading ranks each metric within this list \\(darker is higher\\)\\. Market cap, P/E, P/S and FCF yield use the live price against results for periods ending by {Q}\\. n\\.m\\. means not meaningful: a loss-making base, or a bank or insurer where the ratio does not apply\\.", (m, v) =>
+    `12 החודשים האחרונים, מהדוחות הכספיים (10-K ו-10-Q). הצבע מדרג כל נתון בתוך הרשימה (כהה יותר = גבוה יותר). שווי השוק, מכפיל הרווח, מכפיל המכירות ותשואת התזרים מחושבים לפי המחיר עכשיו, מול הדוחות עד ${v(m[1])}. ״לא רלוונטי״ = חברה בהפסד, או בנק או חברת ביטוח שהנתון לא מתאים להם.`);
   P("Every Form 13F-HR from BlackRock \\((\\d+) registrants\\), Vanguard \\((\\d+) advisers; (.+)", (m) => null);
   P("Stock splits and CUSIP changes are detected from the filings and adjusted, so share counts compare across time\\. Funds and ETFs are identified with OpenFIGI and excluded\\.", () =>
     "פיצולי מניות ושינויי CUSIP מזוהים מהדוחות ומתוקנים, כך שאפשר להשוות מספרי מניות לאורך זמן. קרנות וקרנות סל מזוהות בעזרת OpenFIGI ולא נכללות.");
@@ -1222,6 +1230,12 @@
   P("{T} is in your watchlist\\. Turn on notifications to hear about each new filing\\.", (m) => `${m[1]} ברשימת המעקב. הפעילו התראות כדי לשמוע על כל דיווח חדש.`);
   P("New filing: (.+)", (m, v) => `דיווח חדש: ${v(m[1])}`);
   P("New SEC filing: (.+)\\. Data updated\\.", (m, v) => `דיווח חדש ל-SEC: ${v(m[1])}. הנתונים עודכנו.`);
+  P("Reported {N} as of {D} ·", (m, v) => `דווח: ${v(m[1])}, נכון ל-${v(m[2])} ·`);
+  P("Today’s figures: {N} of the 13F at live prices, the rest moved with the S&P 500\\.", (m, v) => `הנתונים של היום: ${v(m[1])} מה-13F לפי מחירים חיים, והשאר לפי התנועה של S&P 500.`);
+  P("13F book value \\({D}\\)", (m, v) => `שווי התיק לפי 13F (${v(m[1])})`);
+  P("Top (\\d+) value today", (m) => `שווי ${m[1]} הגדולות היום`);
+  P("13F value at today’s prices, change since {D}\\.", (m, v) => `שווי ה-13F לפי המחירים של היום, והשינוי מאז ${v(m[1])}.`);
+  P("at today’s prices · {N} on {D},", (m, v) => `לפי המחירים של היום · ${v(m[1])} ב-${v(m[2])},`);
   P("(Ahead of|Behind) the index by ([\\d.]+) points", (m) => `${m[1] === "Ahead of" ? "טוב מהמדד" : "חלש מהמדד"} ב-${iso(m[2])} נקודות אחוז`);
 
   const iso = (s) => "\u2066" + s + "\u2069";
