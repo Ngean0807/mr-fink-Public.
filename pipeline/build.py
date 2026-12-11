@@ -202,7 +202,7 @@ def peer_row(c: str, meta: dict) -> dict:
 
 
 def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cache: dict | None = None,
-              cover: float = 0.98, cap: int = 1500) -> dict:
+              cover: float = 1.0, cap: int = 10000) -> dict:
     """The Big Three's latest 13F as share counts by ticker, largest positions first, until the positions
     with a ticker cover `cover` of the combined book (at most `cap` tickers), with each ticker's
     quarter-end price. The page values these at today's prices; whatever is left moves with the S&P 500.
@@ -567,13 +567,24 @@ def main() -> None:
     tickers = sorted({m["ticker"] for m in sec_meta.values()} | {"SPY"})  # SPY: the chart's S&P 500 comparison
     quote_data, price_history = quotes.build(tickers)
     # Emerging names without a full company page still need a price on first paint.
-    light = sorted(({r["ticker"] for r in emerging_rows} | {m["ticker"] for m in lite.values()} | set(book13f["t"])) - set(quote_data["quotes"]))
+    light = sorted(({r["ticker"] for r in emerging_rows} | {m["ticker"] for m in lite.values()} | set(book13f["t"]) | {"IWM"}) - set(quote_data["quotes"]))
     quote_data["quotes"].update(quotes.batch_quotes(light))
-    # The S&P 500 (SPY) on the 13F quarter end and on each AUM report date: the page moves the
-    # positions it has no price for, and the AUM from its report date, with the index.
+    # Each repriced ticker's close on the quarter end, split-adjusted like today's price, so the move
+    # since then holds across splits for every ticker (the 13F price itself is from before any split).
+    qe = quotes.closes_on_date(book13f["t"], latest)
+    book13f["a"] = [qe.get(t) for t in book13f["t"]]
+    # The S&P 500 (SPY) on the 13F quarter end and on each AUM report date: the page takes the AUM's
+    # stocks back to its report date with it. Whatever the page cannot price moves with the
+    # Russell 2000 (IWM): after every listed stock is priced, what is left is mostly small and odd lots.
     spy = price_history.get("SPY")
     bench_dates = {latest} | {a["asOf"] for a in aum_now.values() if a.get("asOf")}
     data["meta"]["bench"] = {"t": "SPY", "c": {d: quotes.close_on(spy, d) for d in sorted(bench_dates) if quotes.close_on(spy, d)}}
+    try:
+        iwm = quotes.close_on(quotes.history("IWM"), latest)
+        if iwm:
+            data["meta"]["bench"]["tail"] = {"t": "IWM", "c": {latest: iwm}}
+    except Exception as e:
+        print(f"Russell 2000 close unavailable: {e}")
     # The page ships without intraday series (they are in quotes.json, loaded for 1D/5D charts).
     data["quotes"] = {**quote_data, "quotes": {t: {k: v for k, v in q.items() if k != "intraday"} for t, q in quote_data["quotes"].items()}}
     OUT.parent.mkdir(parents=True, exist_ok=True)

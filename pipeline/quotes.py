@@ -180,6 +180,44 @@ def batch_quotes(tickers: list[str], log=print) -> dict:
     return out
 
 
+def closes_on_date(tickers: list[str], iso: str, log=print) -> dict:
+    """Each ticker's close on or before a date (ISO), split-adjusted by the source like the live price,
+    20 tickers a request. Cached for the day: the 13F quarter end does not move, only later splits do.
+    Today's price ÷ this close is the move since that date, whatever splits came in between."""
+    path = edgar.CACHE_DIR / "prices" / f"closes-{iso}.json"
+    cached = {}
+    if path.exists() and time.time() - path.stat().st_mtime < 20 * 3600:
+        cached = json.loads(path.read_text())
+    want = [t for t in tickers if t not in cached]
+    if want:
+        day = date.fromisoformat(iso[:10])
+        cut = datetime(day.year, day.month, day.day, tzinfo=timezone.utc).timestamp() + 86400
+        span = "6mo" if (date.today() - day).days < 170 else "1y" if (date.today() - day).days < 350 else "2y"
+        got = {}
+
+        def chunk(ch):
+            try:
+                data = _get(SPARK.replace("range=1d", f"range={span}").format(syms=",".join(yahoo_symbol(t) for t in ch)))
+            except Exception as e:
+                log(f"  quarter-end closes failed for {ch[0]}..: {e}")
+                return
+            by_symbol = {yahoo_symbol(t): t for t in ch}
+            for sym, q in data.items():
+                pts = [(ts, c) for ts, c in zip(q.get("timestamp") or [], q.get("close") or []) if c is not None and ts < cut]
+                if sym in by_symbol:
+                    # The last close on or before the date, if it is within a week of it (else no data).
+                    got[by_symbol[sym]] = round(pts[-1][1], 4) if pts and cut - pts[-1][0] < 8 * 86400 else None
+
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(chunk, [want[i : i + 20] for i in range(0, len(want), 20)]))
+        for t in want:
+            cached.setdefault(t, got.get(t))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(cached))
+        log(f"Closes on {iso}: {sum(1 for t in want if got.get(t))}/{len(want)} new tickers")
+    return {t: cached[t] for t in tickers if cached.get(t)}
+
+
 def build(tickers: list[str], log=print) -> tuple[dict, dict]:
     quotes, hist = {}, {}
 
