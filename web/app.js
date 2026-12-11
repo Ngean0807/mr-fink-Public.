@@ -267,7 +267,7 @@
   }
   const splitAfter = (t, iso) => splitSince(t, iso || D.meta.latest) !== 1;
   // Kinds keyed by a view id rather than a ticker: re-rendered on every tick.
-  const VIEW_KINDS = new Set(["mtm", "mtm13f", "stamp", "aum", "aumchg", "b13f", "b13fchg", "b13fpct", "b13fshare", "topv", "topshare"]);
+  const VIEW_KINDS = new Set(["mtm", "mtm13f", "stamp", "aum", "aumchg", "b13f", "b13fchg", "b13fpct", "b13fshare", "dayv", "topv", "topshare"]);
   /** Values that move with the market. Rendered once, then patched in place on every tick. */
   function liveVal(kind, t, n) {
     const p = pxOf(t);
@@ -288,6 +288,10 @@
       case "aum": { const a = aumLive(t); return usd(a ? a.now : (aumOf(t) || {}).value); }
       case "aumchg": { const a = aumLive(t), y = aumLive(t, true); return a && y ? `${pill(a.now / y.now - 1)}<span class="figure-chg ${a.now >= y.now ? "txt-up" : "txt-down"}">${usdS(a.now - y.now)}</span><span class="muted">today</span>` : ""; }
       case "b13f": { const l = live13f(t); return usd(l ? l.now : D.views[t].totals[D.meta.periods.length - 1]); }
+      case "dayv": {  // the view's headline (AUM, else the 13F) today against yesterday's close
+        const a = aumOf(t) ? aumLive(t) : live13f(t), y = aumOf(t) ? aumLive(t, true) : live13f(t, true);
+        return a && y ? signed(a.now / y.now - 1, (x) => pct(x, 2)) : "";
+      }
       case "b13fchg": { const l = live13f(t); return l ? pill(l.now / l.then - 1, { sm: true }) : ""; }
       case "b13fpct": { const l = live13f(t), a = aumLive(t); return l && a ? `${pct(l.now / a.now, 0, false)} of AUM` : ""; }
       case "b13fshare": { const l = live13f(t), a = aumLive(t); return l && a ? pct(l.now / a.now, 0, false) : "—"; }
@@ -675,7 +679,7 @@
       const t = D.views[id].totals;
       const sw = id === "big3" ? "background:conic-gradient(var(--blk) 0 33%, var(--vg) 0 66%, var(--ss) 0)" : `background:${mColor(id)}`;
       const cur = state.view === id;
-      return `<a class="chip" href="#${id}" ${cur && state.page === "home" ? 'aria-current="page"' : ""}><span class="sw" style="${sw}"></span>${MGR_NAME[id]} <small data-live="${aumOf(id) ? "aum" : "b13f"}" data-t="${id}">${liveVal(aumOf(id) ? "aum" : "b13f", id)}</small></a>`;
+      return `<a class="chip" href="#${id}" ${cur && state.page === "home" ? 'aria-current="page"' : ""}><span class="sw" style="${sw}"></span>${MGR_NAME[id]} <small data-live="${aumOf(id) ? "aum" : "b13f"}" data-t="${id}">${liveVal(aumOf(id) ? "aum" : "b13f", id)}</small><small class="chip-chg" data-live="dayv" data-t="${id}">${liveVal("dayv", id)}</small></a>`;
     }).join("") + (D.emerging ? `<a class="chip chip-em" href="#emerging" ${state.page === "emerging" ? 'aria-current="page"' : ""}><span class="sw em-sw"></span>Emerging <small>${emergingRows().length} small caps</small></a>` : "")
       + `<a class="chip chip-an" href="#analytics" ${state.page === "analytics" ? 'aria-current="page"' : ""}><svg class="an-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg>Analytics <small>charts</small></a>`
       + `<a class="chip" href="#etfs" ${state.page === "etfs" ? 'aria-current="page"' : ""}><span class="sw" style="background:linear-gradient(90deg,var(--blk) 0 33%,var(--vg) 0 66%,var(--ss) 0)"></span>ETFs <small>iShares · Vanguard · SPDR</small></a>`
