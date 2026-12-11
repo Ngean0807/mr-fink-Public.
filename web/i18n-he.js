@@ -37,6 +37,7 @@
     "Total AUM (reported)": "סך הנכסים המנוהלים (מדווח)",
     "Total AUM today": "סך הנכסים המנוהלים היום",
     "13F value today": "שווי ה-13F היום",
+    "13F priced live": "חלק ה-13F שמתומחר לייב",
     "At quarter-end prices": "לפי המחירים בסוף הרבעון",
     "at today’s prices": "לפי המחירים של היום",
     "The AUM adds the change in its stocks since the report date; bonds and cash stay at the reported value.": "סך הנכסים כולל את השינוי במניות מאז מועד הדיווח; אג״ח ומזומן נשארים לפי הערך המדווח.",
@@ -1229,7 +1230,7 @@
   P("{T} is in your watchlist\\. Turn on notifications to hear about each new filing\\.", (m) => `${m[1]} ברשימת המעקב. הפעילו התראות כדי לשמוע על כל דיווח חדש.`);
   P("New filing: (.+)", (m, v) => `דיווח חדש: ${v(m[1])}`);
   P("New SEC filing: (.+)\\. Data updated\\.", (m, v) => `דיווח חדש ל-SEC: ${v(m[1])}. הנתונים עודכנו.`);
-  P("Today’s figures: {N} of the 13F at live prices, the rest moved with the S&P 500\\.", (m, v) => `הנתונים של היום: ${v(m[1])} מה-13F לפי מחירים חיים, והשאר לפי התנועה של S&P 500.`);
+  P("Today’s figures: {N} of the 13F at live prices, the rest moved with the (S&P 500|Russell 2000)\\.", (m, v) => `הנתונים של היום: ${v(m[1])} מה-13F לפי מחירים חיים, והשאר לפי התנועה של ${m[2]}.`);
   P("13F book value \\({D}\\)", (m, v) => `שווי התיק לפי 13F (${v(m[1])})`);
   P("Top (\\d+) value today", (m) => `שווי ${m[1]} הגדולות היום`);
   P("13F value at today’s prices, change since {D}\\.", (m, v) => `שווי ה-13F לפי המחירים של היום, והשינוי מאז ${v(m[1])}.`);

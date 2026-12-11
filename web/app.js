@@ -177,25 +177,31 @@
   /** Price change since the 13F quarter end, the quarter-end price carried across any later split. */
   const since13F = (t, qePrice) => { const p = pxOf(t); return p && qePrice ? (p * splitSince(t, D.meta.latest)) / qePrice - 1 : null; };
   // ---------- money at today's prices: the 13F, the AUM and any quarter-end value ----------
-  // meta.book13f carries each manager's latest 13F as shares by ticker (largest positions first, about
-  // 98% of the value) with the quarter-end price; meta.bench the S&P 500 (SPY) close on the quarter end
-  // and on each AUM report date. Positions without a usable price move with the S&P 500.
+  // meta.book13f carries the Big Three's latest 13F as shares by ticker, every position with a listed
+  // ticker, with the 13F price (p) and the market's split-adjusted close on the quarter end (a);
+  // meta.bench the S&P 500 (SPY) close on the quarter end and on each AUM report date, and the
+  // Russell 2000 (IWM) close on the quarter end. What has no usable price moves with the Russell 2000.
   let qVer = 0, B13 = null;
   const memo = new Map();
   const cached = (key, fn) => { const m = memo.get(key); if (m && m.v === qVer && m.d === D) return m.x; const x = fn(); memo.set(key, { v: qVer, d: D, x }); return x; };
   function book13() {
     const b = D.meta.book13f;
     if (!b || !b.t || !b.t.length || b.asOf !== D.meta.latest) return null;
-    if (!B13 || B13.src !== b) B13 = { src: b, qe: Object.fromEntries(b.t.map((t, i) => [t, b.p[i]])) };
+    if (!B13 || B13.src !== b) B13 = { src: b, qe: Object.fromEntries(b.t.map((t, i) => [t, b.p[i]])), adj: Object.fromEntries(b.t.map((t, i) => [t, (b.a || [])[i]])) };
     return B13;
   }
   /** The quarter-end price of a ticker in the latest 13F (from the repricing list, else `fallback`). */
   const qePx = (t, fallback) => { const b = book13(); return (b && b.qe[t]) || fallback || null; };
-  /** Today's price ÷ the quarter-end price, carried across later splits. Moves beyond 3× either way are
-   *  taken for an unrecorded split or a bad quote and ignored. */
+  /** Today's price ÷ the quarter-end price, carried across later splits. With the market's own
+   *  split-adjusted quarter-end close the move is exact; moves beyond 5× either way are taken for a bad
+   *  quote. Otherwise the 13F price is used with the splits the quote carries, and moves beyond 3× either
+   *  way are taken for an unrecorded split and ignored. */
   const prevOf = (t) => (Q[t] && Q[t].prevClose) || null;
   function moveOf(t, fallbackQe, prev = false) {
-    const qe = t && qePx(t, fallbackQe), p = t && (prev ? prevOf(t) : pxOf(t));
+    const p = t && (prev ? prevOf(t) : pxOf(t));
+    const b = p && book13(), adj = b && b.adj[t];
+    if (adj) { const r = p / adj; return r > 0.2 && r < 5 ? r : null; }
+    const qe = t && qePx(t, fallbackQe);
     if (!qe || !p) return null;
     const r = (p * splitSince(t, D.meta.latest)) / qe;
     return r > 1 / 3 && r < 3 ? r : null;
@@ -203,6 +209,11 @@
   const benchOn = (d) => (D.meta.bench && D.meta.bench.c && D.meta.bench.c[d]) || null;
   /** The S&P 500 today ÷ on a date (null without both closes). */
   const benchMove = (d, prev = false) => { const t = (D.meta.bench && D.meta.bench.t) || "SPY", a = benchOn(d), p = prev ? prevOf(t) : pxOf(t); return a && p ? p / a : null; };
+  /** The index for what the page cannot price: the Russell 2000 since the quarter end, else the S&P 500. */
+  const tailMove = (prev = false) => {
+    const tl = D.meta.bench && D.meta.bench.tail, a = tl && tl.c[D.meta.latest], p = tl && (prev ? prevOf(tl.t) : pxOf(tl.t));
+    return a && p ? p / a : benchMove(D.meta.latest, prev);
+  };
   /** A value from the latest 13F quarter end, at today's price (null when the ticker has no usable price). */
   const liveV = (t, v, fallbackQe) => { const r = moveOf(t, fallbackQe); return r && v ? v * r : null; };
   /** A manager's (or the Big Three's) whole 13F at today's prices: {now, then, covered}. */
@@ -232,7 +243,7 @@
       }
       if (!covered) return null;
       const rest = Math.max(0, then - covered);
-      return { now: now + rest * (benchMove(D.meta.latest, prev) || 1), then, covered: Math.min(covered, then), full: !!b };
+      return { now: now + rest * (tailMove(prev) || 1), then, covered: Math.min(covered, then), full: !!b };
     });
   }
   /** Total AUM today: the reported figure plus the change in its stocks since the report date. The stock
@@ -267,7 +278,7 @@
   }
   const splitAfter = (t, iso) => splitSince(t, iso || D.meta.latest) !== 1;
   // Kinds keyed by a view id rather than a ticker: re-rendered on every tick.
-  const VIEW_KINDS = new Set(["mtm", "mtm13f", "stamp", "aum", "aumchg", "b13f", "b13fchg", "b13fpct", "b13fshare", "dayv", "topv", "topshare"]);
+  const VIEW_KINDS = new Set(["mtm", "mtm13f", "stamp", "aum", "aumchg", "b13f", "b13fchg", "b13fpct", "b13fshare", "dayv", "b13fcov", "topv", "topshare"]);
   /** Values that move with the market. Rendered once, then patched in place on every tick. */
   function liveVal(kind, t, n) {
     const p = pxOf(t);
@@ -295,6 +306,7 @@
       case "b13fchg": { const l = live13f(t); return l ? pill(l.now / l.then - 1, { sm: true }) : ""; }
       case "b13fpct": { const l = live13f(t), a = aumLive(t); return l && a ? `${pct(l.now / a.now, 0, false)} of AUM` : ""; }
       case "b13fshare": { const l = live13f(t), a = aumLive(t); return l && a ? pct(l.now / a.now, 0, false) : "—"; }
+      case "b13fcov": { const l = live13f(t); return l ? pct(l.covered / l.then, 1, false) : "—"; }
       case "topv": return usd(topLive(t));
       case "topshare": { const l = live13f(t); return l ? pct(topLive(t) / l.now, 1, false) : "—"; }
       case "lv": { const v = liveV(t, n); return v ? usd(v) : usd(n); }
@@ -750,7 +762,8 @@
     const l = live13f(state.view);
     if (!l) return "";
     if (!l.full) return `<p class="figure-note">${esc(`Estimate: the top ${v.rows.length} holdings (${pct(l.covered / l.then, 0, false)} of the 13F) at today’s prices, the other positions at their ${dateL(D.meta.latest)} value.`)}</p>`;
-    return `<p class="figure-note"><span>${esc(`Today’s figures: ${pct(l.covered / l.then, 0, false)} of the 13F at live prices, the rest moved with the S&P 500.`)}</span>${withAum ? ` <span>${esc("The AUM adds the change in its stocks since the report date; bonds and cash stay at the reported value.")}</span>` : ""}</p>`;
+    const idx = D.meta.bench && D.meta.bench.tail ? "Russell 2000" : "S&P 500";
+    return `<p class="figure-note"><span>${esc(`Today’s figures: ${pct(l.covered / l.then, 1, false)} of the 13F at live prices, the rest moved with the ${idx}.`)}</span>${withAum ? ` <span>${esc("The AUM adds the change in its stocks since the report date; bonds and cash stay at the reported value.")}</span>` : ""}</p>`;
   }
   function mtmLine(v) {
     if (!live13f(state.view)) return "";
@@ -995,6 +1008,7 @@
           <dl class="kv">
             <div><dt>13F value today</dt><dd>${KV("b13f")}</dd></div>
             <div><dt>13F book value (${dateL(D.meta.latest)})</dt><dd>${usd(s.total)}</dd></div>
+            <div><dt>13F priced live</dt><dd>${KV("b13fcov")}</dd></div>
             ${aumOf(state.view) ? `<div><dt>Total AUM today</dt><dd>${KV("aum")}</dd></div><div><dt>Total AUM (reported)</dt><dd>${aumOf(state.view).url ? `<a href="${esc(aumOf(state.view).url)}" target="_blank" rel="noopener" title="${esc(aumOf(state.view).source || "")}">${usd(aumOf(state.view).value)}</a>` : usd(aumOf(state.view).value)}</dd></div><div><dt>13F share of AUM</dt><dd>${KV("b13fshare")}</dd></div>` : ""}
             <div><dt>Quarter change</dt><dd>${signed(s.total / v.totals[n - 2] - 1)}</dd></div>
             <div><dt>Top ${D.meta.topN} value today</dt><dd>${KV("topv")}</dd></div>
