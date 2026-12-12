@@ -74,6 +74,16 @@ class LiveBookTest(unittest.TestCase):
             self.assertEqual(securities.fallback_map("TE CONNECTIVITY PLC")["ticker"], "TEL")
             self.assertEqual(securities.fallback_map("WARNER BROS DISCOVERY INC")["ticker"], "WBD")
             self.assertEqual(securities.fallback_map("ROYAL CARIBBEAN GROUP")["ticker"], "RCL")
+            securities._TICKERS = {**securities._TICKERS, "ACGL": {"title": "ARCH CAPITAL GROUP LTD.", "cik": 4},
+                                   "CHKP": {"title": "CHECK POINT SOFTWARE TECHNOLOGIES LTD", "cik": 5},
+                                   "CCEP": {"title": "Coca-Cola Europacific Partners plc", "cik": 6},
+                                   "CWK": {"title": "Cushman & Wakefield plc", "cik": 7},
+                                   "WTM": {"title": "WHITE MOUNTAINS INSURANCE GROUP LTD", "cik": 8}}
+            self.assertEqual(securities.fallback_map("ARCH CAP GROUP LTD")["ticker"], "ACGL")  # abbreviation
+            self.assertEqual(securities.fallback_map("CHECK POINT SOFTWARE TECH LT")["ticker"], "CHKP")  # cut-off suffix
+            self.assertEqual(securities.fallback_map("COCA-COLA EUROPACIFIC PARTNE")["ticker"], "CCEP")  # cut mid-word
+            self.assertEqual(securities.fallback_map("CUSHMAN AND WAKEFIELD LTD")["ticker"], "CWK")
+            self.assertEqual(securities.fallback_map("WHITE MTNS INS GROUP LTD")["ticker"], "WTM")
             self.assertIsNone(securities.fallback_map("ISHARES TR"))
             self.assertIsNone(securities.fallback_map("NOBODY CORP"))
         finally:
