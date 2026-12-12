@@ -77,19 +77,34 @@ def fallback_map(issuer: str) -> dict | None:
     if not target:
         return None
     hit = lambda ticker, info: {"ticker": ticker.replace("-", "/"), "name": info["title"].upper(), "type": "Common Stock", "figi": None, "matchedBy": "sec-name"}
-    for ticker, info in _TICKERS.items():
-        if _norm(info["title"]) == target:
-            return hit(ticker, info)
+    exact, titles = _norm_index()
+    if target in exact:
+        return hit(*exact[target])
     # The 13F name can be shorter than the SEC title ("ROYAL CARIBBEAN GROUP" for Royal Caribbean
     # Cruises Ltd): accept a title that starts with it, only when one company fits.
     if len(target.split()) >= 2 and len(target) >= 10:
         fits: dict[str, tuple] = {}
-        for ticker, info in _TICKERS.items():  # the SEC lists a company's main ticker first
-            if _norm(info["title"]).startswith(target + " "):
+        for norm, ticker, info in titles:  # the SEC lists a company's main ticker first
+            if norm.startswith(target + " "):
                 fits.setdefault(info["cik"], (ticker, info))
         if len(fits) == 1:
             return hit(*next(iter(fits.values())))
     return None
+
+
+_NORM: tuple | None = None
+
+
+def _norm_index() -> tuple[dict, list]:
+    """The SEC ticker table by normalized company name, built once: the first (main) ticker per name."""
+    global _NORM
+    if _NORM is None or _NORM[2] is not _TICKERS:
+        titles = [(_norm(info["title"]), t, info) for t, info in (_TICKERS or {}).items()]
+        exact: dict[str, tuple] = {}
+        for norm, t, info in titles:
+            exact.setdefault(norm, (t, info))
+        _NORM = (exact, titles, _TICKERS)
+    return _NORM[0], _NORM[1]
 
 
 def sec_ticker(figi_ticker: str) -> str:
