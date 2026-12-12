@@ -76,6 +76,21 @@
     "Analytics": "ניתוח",
     "Fundamentals": "דוחות כספיים",
     "Key stats": "נתונים עיקריים",
+    "Money managed": "כסף בניהול",
+    "Everything the three invest for clients: stocks, bonds, cash and more.": "כל מה ששלוש הגדולות משקיעות עבור הלקוחות: מניות, אג״ח, מזומן ועוד.",
+    "Total today": "סך הכול היום",
+    "Change today": "שינוי היום",
+    "Share in US stocks": "החלק במניות אמריקאיות",
+    "Last reported:": "דווח לאחרונה:",
+    "Today’s total adds the move in its stocks since then; bonds and cash stay at the reported value.": "הסכום של היום מוסיף את תנועת המניות מאז; אג״ח ומזומן נשארים לפי הסכום שדווח.",
+    "US stock portfolio": "תיק המניות האמריקאיות",
+    "The US-listed stocks in the quarterly 13F report. The chart and table on this page show this portfolio.": "המניות הנסחרות בארה״ב מתוך הדוח הרבעוני (13F). הגרף והטבלה בעמוד הזה מציגים את התיק הזה.",
+    "Change since then": "שינוי מאז",
+    "What’s inside": "מה יש בתיק",
+    "Stocks and funds held": "מניות וקרנות בתיק",
+    "Reports": "דוחות",
+    "Holdings as of": "אחזקות נכון לתאריך",
+    "Filed on": "תאריך הגשה",
     "Quarter change": "שינוי ברבעון",
     "Securities reported": "ניירות ערך שדווחו",
     "Report date": "תאריך הדוח",
@@ -943,6 +958,15 @@
   P("Top (\\d+) value", (m) => `שווי ${m[1]} הגדולות`);
   P("Top (\\d+) share of book", (m) => `חלק ${m[1]} הגדולות מהתיק`);
   P("Median stake, top (\\d+)", (m) => `חלק טיפוסי מהחברה (חציון), ${m[1]} הגדולות`);
+  P("Everything {X} invests for clients: stocks, bonds, cash and more\\.", (m, v) => `כל מה ש${v(m[1])} משקיעה עבור הלקוחות: מניות, אג״ח, מזומן ועוד.`);
+  P("Value on {D}", (m, v) => `שווי ב-${v(m[1])}`);
+  P("Change in {Q}", (m, v) => `שינוי ב-${v(m[1])}`);
+  P("Top (\\d+) companies, value today", (m) => `${m[1]} החברות הגדולות, שווי היום`);
+  P("Top (\\d+) share of portfolio", (m) => `חלק ${m[1]} הגדולות מהתיק`);
+  P("Typical stake in a top-(\\d+) company", (m) => `אחוז בעלות טיפוסי בחברה מ-${m[1]} הגדולות`);
+  P("Next report \\({Q}\\)", (m, v) => `הדוח הבא (${v(m[1])})`);
+  P("{D}, in (\\d+) days?", (m, v) => `${v(m[1])}, ${m[2] === "1" ? "מחר" : `בעוד ${m[2]} ימים`}`);
+  P("{N} of the portfolio is valued at live prices; the rest moves with the (S&P 500|Russell 2000)\\.", (m, v) => `${v(m[1])} מהתיק לפי מחירים חיים; השאר זז לפי ${m[2]}.`);
   P("Next 13F \\({Q}\\)", (m, v) => `דוח 13F הבא (${v(m[1])})`);
   P("due {D}, in (\\d+) days?", (m, v) => `עד ${v(m[1])}, ${m[2] === "1" ? "מחר" : `בעוד ${m[2]} ימים`}`);
   P("all ([\\d,]+) securities", (m, v) => `כל ${v(m[1])} ניירות הערך`);

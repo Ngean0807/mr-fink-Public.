@@ -278,7 +278,7 @@
   }
   const splitAfter = (t, iso) => splitSince(t, iso || D.meta.latest) !== 1;
   // Kinds keyed by a view id rather than a ticker: re-rendered on every tick.
-  const VIEW_KINDS = new Set(["mtm", "mtm13f", "stamp", "aum", "aumchg", "b13f", "b13fchg", "b13fpct", "b13fshare", "dayv", "b13fcov", "topv", "topshare"]);
+  const VIEW_KINDS = new Set(["mtm", "mtm13f", "stamp", "aum", "aumchg", "b13f", "b13fchg", "b13fpct", "b13fshare", "dayv", "b13fcov", "covnote", "topv", "topshare"]);
   /** Values that move with the market. Rendered once, then patched in place on every tick. */
   function liveVal(kind, t, n) {
     const p = pxOf(t);
@@ -306,6 +306,7 @@
       case "b13fchg": { const l = live13f(t); return l ? pill(l.now / l.then - 1, { sm: true }) : ""; }
       case "b13fpct": { const l = live13f(t), a = aumLive(t); return l && a ? `${pct(l.now / a.now, 0, false)} of AUM` : ""; }
       case "b13fshare": { const l = live13f(t), a = aumLive(t); return l && a ? pct(l.now / a.now, 0, false) : "—"; }
+      case "covnote": { const l = live13f(t); return l && l.full ? esc(`${pct(l.covered / l.then, 1, false)} of the portfolio is valued at live prices; the rest moves with the ${D.meta.bench && D.meta.bench.tail ? "Russell 2000" : "S&P 500"}.`) : ""; }
       case "b13fcov": { const l = live13f(t); return l ? pct(l.covered / l.then, 1, false) : "—"; }
       case "topv": return usd(topLive(t));
       case "topshare": { const l = live13f(t); return l ? pct(topLive(t) / l.now, 1, false) : "—"; }
@@ -1003,20 +1004,43 @@
       <aside class="rail" aria-label="Highlights">
         ${feedCard()}
         ${marketNewsCard()}
+        ${aumOf(state.view) ? `<section class="card" aria-labelledby="ks-aum-h">
+          <div class="card-head"><h2 id="ks-aum-h">Money managed</h2></div>
+          <p class="card-sub">${state.view === "big3" ? "Everything the three invest for clients: stocks, bonds, cash and more." : `Everything ${esc(MGR_NAME[state.view])} invests for clients: stocks, bonds, cash and more.`}</p>
+          <dl class="kv plain">
+            <div><dt>Total today</dt><dd><b>${KV("aum")}</b></dd></div>
+            <div><dt>Change today</dt><dd>${KV("dayv")}</dd></div>
+            <div><dt>Share in US stocks</dt><dd>${KV("b13fshare")}</dd></div>
+          </dl>
+          <p class="foot card-foot"><span>Last reported:</span> ${aumOf(state.view).url ? `<a href="${esc(aumOf(state.view).url)}" target="_blank" rel="noopener" title="${esc(aumOf(state.view).source || "")}">${usd(aumOf(state.view).value)}</a>` : usd(aumOf(state.view).value)}</p>
+          <p class="foot card-foot">Today’s total adds the move in its stocks since then; bonds and cash stay at the reported value.</p>
+        </section>` : ""}
         <section class="card" aria-labelledby="ks-h">
-          <div class="card-head"><h2 id="ks-h">Key stats</h2></div>
-          <dl class="kv">
-            <div><dt>13F value today</dt><dd>${KV("b13f")}</dd></div>
-            <div><dt>13F book value (${dateL(D.meta.latest)})</dt><dd>${usd(s.total)}</dd></div>
-            <div><dt>13F priced live</dt><dd>${KV("b13fcov")}</dd></div>
-            ${aumOf(state.view) ? `<div><dt>Total AUM today</dt><dd>${KV("aum")}</dd></div><div><dt>Total AUM (reported)</dt><dd>${aumOf(state.view).url ? `<a href="${esc(aumOf(state.view).url)}" target="_blank" rel="noopener" title="${esc(aumOf(state.view).source || "")}">${usd(aumOf(state.view).value)}</a>` : usd(aumOf(state.view).value)}</dd></div><div><dt>13F share of AUM</dt><dd>${KV("b13fshare")}</dd></div>` : ""}
-            <div><dt>Quarter change</dt><dd>${signed(s.total / v.totals[n - 2] - 1)}</dd></div>
-            <div><dt>Top ${D.meta.topN} value today</dt><dd>${KV("topv")}</dd></div>
-            <div><dt>Top ${D.meta.topN} share of book</dt><dd>${KV("topshare")}</dd></div>
-            <div><dt>Median stake, top ${D.meta.topN}</dt><dd>${pct(s.median, 1, false)}</dd></div>
-            <div><dt>Securities reported</dt><dd>${v.positions.toLocaleString("en-US")}</dd></div>
-            <div><dt>Report date</dt><dd>${dateL(D.meta.latest)}</dd></div>
-            <div><dt>Next 13F (${qlabel(nd.period)})</dt><dd>${daysToDue > 0 ? `due ${dateL(nd.due)}, in ${daysToDue} days` : "due now, watching EDGAR"}</dd></div>
+          <div class="card-head"><h2 id="ks-h">US stock portfolio</h2></div>
+          <p class="card-sub">The US-listed stocks in the quarterly 13F report. The chart and table on this page show this portfolio.</p>
+          <dl class="kv plain">
+            <div><dt>Value today</dt><dd><b>${KV("b13f")}</b></dd></div>
+            <div><dt>Value on ${dateL(D.meta.latest)}</dt><dd>${usd(s.total)}</dd></div>
+            <div><dt>Change since then</dt><dd><span data-live="b13fchg" data-t="${state.view}">${liveVal("b13fchg", state.view)}</span></dd></div>
+            <div><dt>Change in ${qlabel(D.meta.latest)}</dt><dd>${signed(s.total / v.totals[n - 2] - 1)}</dd></div>
+          </dl>
+          <p class="foot card-foot">${KV("covnote")}</p>
+        </section>
+        <section class="card" aria-labelledby="ks-mix-h">
+          <div class="card-head"><h2 id="ks-mix-h">What’s inside</h2></div>
+          <dl class="kv plain">
+            <div><dt>Stocks and funds held</dt><dd>${v.positions.toLocaleString("en-US")}</dd></div>
+            <div><dt>Top ${D.meta.topN} companies, value today</dt><dd>${KV("topv")}</dd></div>
+            <div><dt>Top ${D.meta.topN} share of portfolio</dt><dd>${KV("topshare")}</dd></div>
+            <div><dt>Typical stake in a top-${D.meta.topN} company</dt><dd>${pct(s.median, 1, false)}</dd></div>
+          </dl>
+        </section>
+        <section class="card" aria-labelledby="ks-rep-h">
+          <div class="card-head"><h2 id="ks-rep-h">Reports</h2></div>
+          <dl class="kv plain">
+            <div><dt>Holdings as of</dt><dd>${dateL(D.meta.latest)}</dd></div>
+            <div><dt>Filed on</dt><dd>${dateL(lastFiled)}</dd></div>
+            <div><dt>Next report (${qlabel(nd.period)})</dt><dd>${daysToDue > 0 ? `${dateL(nd.due)}, in ${daysToDue} days` : "due now, watching EDGAR"}</dd></div>
           </dl>
         </section>
         <section class="card" aria-labelledby="mv-h">

@@ -226,12 +226,13 @@ def map_small_positions(books_with_big3: dict, latest: str, figi: dict, named: d
 
 
 def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cache: dict | None = None,
-              cover: float = 1.0, cap: int = 10000) -> dict:
+              cover: float = 1.0, cap: int = 10000, misses: list | None = None) -> dict:
     """The Big Three's latest 13F as share counts by ticker, largest positions first, until the positions
     with a ticker cover `cover` of the combined book (at most `cap` tickers), with each ticker's
     quarter-end price. The page values these at today's prices; whatever is left moves with the S&P 500.
     Tickers come from the named securities, this run's OpenFIGI map, then the OpenFIGI cache that the
-    ownership index fills (stocks and ETFs only)."""
+    ownership index fills (stocks and ETFs only). Positions left without a ticker go to `misses`, when
+    given, as (value, cusip, issuer, class, OpenFIGI type or None)."""
     if cache is None:
         cache = edgar.load_artifact("openfigi.json.gz") or {}
     b3 = books_with_big3["big3"][latest]
@@ -253,6 +254,10 @@ def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cache
             break
         t = ticker(c)
         if not t or row[0] <= 0 or row[1] <= 0:
+            if misses is not None and row[1] > 0:
+                f = figi.get(c) or cache.get(c) or {}
+                misses.append((row[1], c, row[2] if len(row) > 2 else "", row[3] if len(row) > 3 else "",
+                               f.get("type") if f else None))
             continue
         acc += row[1]
         x = by_t.setdefault(t, [0, 0.0, {m: 0 for m in mids}])
@@ -264,6 +269,19 @@ def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cache
     return {"asOf": latest, "t": ts, "p": [round(by_t[t][1] / by_t[t][0], 4) for t in ts],
             "s": {m: [round(by_t[t][2][m]) for t in ts] for m in mids},
             "cover": round(acc / total, 4)}
+
+
+def report_unpriced(misses: list, total: float, top: int = 20, log=print) -> None:
+    """Log what the live book leaves out: the share by OpenFIGI type, then the largest positions."""
+    if not misses or not total:
+        return
+    by_type: dict[str, float] = {}
+    for v, _, _, _, typ in misses:
+        by_type[typ or "not found"] = by_type.get(typ or "not found", 0) + v
+    log(f"Not priced live: {len(misses):,} positions, {sum(m[0] for m in misses) / total:.2%} of the 13F. By type: "
+        + ", ".join(f"{k} {v / total:.2%}" for k, v in sorted(by_type.items(), key=lambda kv: -kv[1])[:8]))
+    for v, c, name, cls, typ in sorted(misses, reverse=True)[:top]:
+        log(f"  {c}  {v / 1e9:8.2f}B  {v / total:.3%}  {name[:30]:30}  {cls[:14]:14}  {typ or 'not found'}")
 
 
 def write_company_pages(lite: dict[str, dict], quotes_now: dict) -> None:
@@ -535,8 +553,10 @@ def main() -> None:
         map_small_positions(books_with_big3, latest, figi, {**lite, **sec_meta})
     except Exception as e:
         print(f"Small-position mapping skipped: {e}")
-    book13f = live_book(books_with_big3, latest, figi, {**lite, **sec_meta})
-    print(f"Repricing list: {len(book13f['t'])} tickers, {book13f['cover']:.0%} of the Big Three's 13F")
+    misses: list = []
+    book13f = live_book(books_with_big3, latest, figi, {**lite, **sec_meta}, misses=misses)
+    print(f"Repricing list: {len(book13f['t'])} tickers, {book13f['cover']:.1%} of the Big Three's 13F")
+    report_unpriced(misses, sum(r[1] for r in books_with_big3["big3"][latest].values()))
     warnings = audit.check(out_views, latest, period_list)
     # The fingerprint changes whenever any filing behind the page changes; the browser polls
     # status.json and reloads the data only when it differs.

@@ -1,7 +1,7 @@
 import unittest
 
 from pipeline import quotes
-from pipeline.build import live_book
+from pipeline.build import live_book, report_unpriced
 
 
 class CloseOnTest(unittest.TestCase):
@@ -45,6 +45,21 @@ class LiveBookTest(unittest.TestCase):
         # X (no stock ticker) is skipped and does not count: A alone is 30%, so B is added too.
         self.assertEqual(b["t"], ["AAA", "BBB"])
         self.assertEqual(b["cover"], 0.5)
+
+    def test_misses_are_reported_with_their_type(self):
+        q = "2026-09-30"
+        books = {"blackrock": {q: {"X": [1, 500.0, "X CORP", "NOTE"], "A": [10, 300.0, "A INC", "COM"],
+                                   "Y": [2, 200.0, "Y HLDGS", "COM"]}}}
+        books["big3"] = books["blackrock"]
+        cache = {"X": {"ticker": "XX", "type": "Corp"}}
+        misses = []
+        live_book(books, q, {}, {"A": {"ticker": "AAA"}}, cache=cache, misses=misses)
+        self.assertEqual(misses, [(500.0, "X", "X CORP", "NOTE", "Corp"), (200.0, "Y", "Y HLDGS", "COM", None)])
+        lines = []
+        report_unpriced(misses, 1000.0, log=lines.append)
+        self.assertIn("2 positions, 70.00% of the 13F", lines[0])
+        self.assertIn("Corp 50.00%, not found 20.00%", lines[0])
+        self.assertIn("X CORP", lines[1])
 
 
 class MapSmallTest(unittest.TestCase):
