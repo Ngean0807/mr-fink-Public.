@@ -801,3 +801,8 @@ code.copy { cursor: pointer; font-size: 12px; padding: 2px 6px; border-radius: 4
 .ask-form { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: 72px; background: var(--bg); padding: 8px 0; }
 .ask-form textarea { flex: 1; resize: vertical; font: 400 16px/1.5 var(--font-body); padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); }
 @media (min-width: 900px) { .ask-form { bottom: 0; } }
+.card-sub { margin: 0; padding: 0 16px 2px; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; }
+.kv.plain dt { text-transform: none; letter-spacing: 0; font: 400 13px/1.5 var(--font-ui); }
+.kv.plain dd { text-align: end; }
+.card-foot { padding: 0 16px; margin: 0 0 10px; line-height: 1.45; }
+.card-foot + .card-foot { margin-top: -6px; }
