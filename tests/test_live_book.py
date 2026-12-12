@@ -1,7 +1,8 @@
 import unittest
 
 from pipeline import quotes
-from pipeline.build import live_book, report_unpriced
+from pipeline import securities
+from pipeline.build import drop_guesses, live_book, report_unpriced
 
 
 class CloseOnTest(unittest.TestCase):
@@ -45,6 +46,38 @@ class LiveBookTest(unittest.TestCase):
         # X (no stock ticker) is skipped and does not count: A alone is 30%, so B is added too.
         self.assertEqual(b["t"], ["AAA", "BBB"])
         self.assertEqual(b["cover"], 0.5)
+
+    def test_unknown_cusips_matched_by_name_and_checked_on_price(self):
+        q = "2026-09-30"
+        books = {"blackrock": {q: {"G1": [10, 1000.0, "TE CONNECTIVITY PLC", "ORD"], "G2": [10, 500.0, "OTHER PLC", "SHS"],
+                                   "A": [10, 300.0, "A INC", "COM"], "A2": [5, 150.0, "A INC NEW", "COM"]}}}
+        books["big3"] = books["blackrock"]
+        names = {"TE CONNECTIVITY PLC": {"ticker": "TEL"}, "OTHER PLC": {"ticker": "OTH"}, "A INC NEW": {"ticker": "AAA"}}
+        guessed = set()
+        b = live_book(books, q, {}, {"A": {"ticker": "AAA"}}, cache={}, by_name=names.get, guessed=guessed)
+        self.assertEqual(b["t"], ["TEL", "OTH", "AAA"])
+        self.assertEqual(guessed, {"TEL", "OTH"})  # AAA also came from the named list: not a guess
+        self.assertEqual(b["cover"], 1.0)
+        # TEL's quarter-end close agrees with the 13F's $100; OTH's ($20 against $50) does not.
+        bad = drop_guesses(b, guessed, {"TEL": 101.0, "OTH": 20.0, "AAA": 30.0}, total=1950.0)
+        self.assertEqual(bad, ["OTH"])
+        self.assertEqual(b["t"], ["TEL", "AAA"])
+        self.assertEqual(b["s"]["blackrock"], [10, 15])
+        self.assertAlmostEqual(b["cover"], round(1 - 500 / 1950, 4))
+
+    def test_name_index_matches_exact_then_unique_prefix(self):
+        old_t, old_sc = securities._TICKERS, securities.sec_company
+        try:
+            securities._TICKERS = {"TEL": {"title": "TE Connectivity plc", "cik": 1}, "RCL": {"title": "Royal Caribbean Cruises Ltd", "cik": 2},
+                                   "WBD": {"title": "Warner Bros. Discovery, Inc.", "cik": 3}}
+            securities.sec_company = lambda t: None
+            self.assertEqual(securities.fallback_map("TE CONNECTIVITY PLC")["ticker"], "TEL")
+            self.assertEqual(securities.fallback_map("WARNER BROS DISCOVERY INC")["ticker"], "WBD")
+            self.assertEqual(securities.fallback_map("ROYAL CARIBBEAN GROUP")["ticker"], "RCL")
+            self.assertIsNone(securities.fallback_map("ISHARES TR"))
+            self.assertIsNone(securities.fallback_map("NOBODY CORP"))
+        finally:
+            securities._TICKERS, securities.sec_company = old_t, old_sc
 
     def test_misses_are_reported_with_their_type(self):
         q = "2026-09-30"

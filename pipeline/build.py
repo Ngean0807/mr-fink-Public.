@@ -226,39 +226,49 @@ def map_small_positions(books_with_big3: dict, latest: str, figi: dict, named: d
 
 
 def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cache: dict | None = None,
-              cover: float = 1.0, cap: int = 10000, misses: list | None = None) -> dict:
+              cover: float = 1.0, cap: int = 10000, misses: list | None = None,
+              by_name=None, guessed: set | None = None) -> dict:
     """The Big Three's latest 13F as share counts by ticker, largest positions first, until the positions
     with a ticker cover `cover` of the combined book (at most `cap` tickers), with each ticker's
     quarter-end price. The page values these at today's prices; whatever is left moves with the S&P 500.
     Tickers come from the named securities, this run's OpenFIGI map, then the OpenFIGI cache that the
     ownership index fills (stocks and ETFs only). Positions left without a ticker go to `misses`, when
-    given, as (value, cusip, issuer, class, OpenFIGI type or None)."""
+    given, as (value, cusip, issuer, class, OpenFIGI type or None). With `by_name` (issuer -> mapping),
+    a position OpenFIGI does not know (foreign-registered CINS codes, mostly) is matched by its issuer
+    name; those tickers go to `guessed`, for drop_guesses to check against the quarter-end price."""
     if cache is None:
         cache = edgar.load_artifact("openfigi.json.gz") or {}
     b3 = books_with_big3["big3"][latest]
     total = sum(r[1] for r in b3.values()) or 1
     mids = [m for m in books_with_big3 if m != "big3"]
 
-    def ticker(c: str) -> str | None:
+    def ticker(c: str, row: list) -> tuple[str | None, bool]:
         if named.get(c):
-            return named[c]["ticker"]
+            return named[c]["ticker"], False
         f = figi.get(c) or cache.get(c) or {}
+        if not f and by_name and len(row) > 2:
+            g = by_name(row[2])
+            if g and g.get("ticker"):
+                return securities.display_ticker(g["ticker"]), True
         if not f.get("ticker") or (c not in figi and f.get("type") not in owners.STOCK_TYPES | {"ETP"}):
-            return None
-        return securities.display_ticker(f["ticker"])
+            return None, False
+        return securities.display_ticker(f["ticker"]), False
 
     by_t: dict[str, list] = {}
+    by_guess: set = set()
+    sure: set = set()
     acc = 0.0
     for c, row in sorted(b3.items(), key=lambda kv: -kv[1][1]):
         if acc >= cover * total or len(by_t) >= cap:
             break
-        t = ticker(c)
+        t, guess = ticker(c, row)
         if not t or row[0] <= 0 or row[1] <= 0:
             if misses is not None and row[1] > 0:
                 f = figi.get(c) or cache.get(c) or {}
                 misses.append((row[1], c, row[2] if len(row) > 2 else "", row[3] if len(row) > 3 else "",
                                f.get("type") if f else None))
             continue
+        (by_guess if guess else sure).add(t)
         acc += row[1]
         x = by_t.setdefault(t, [0, 0.0, {m: 0 for m in mids}])
         x[0] += row[0]
@@ -266,9 +276,26 @@ def live_book(books_with_big3: dict, latest: str, figi: dict, named: dict, cache
         for m in mids:
             x[2][m] += (books_with_big3[m][latest].get(c) or [0, 0])[0]
     ts = list(by_t)
+    if guessed is not None:
+        guessed |= by_guess - sure  # a ticker that also came from OpenFIGI or the named list is not a guess
     return {"asOf": latest, "t": ts, "p": [round(by_t[t][1] / by_t[t][0], 4) for t in ts],
             "s": {m: [round(by_t[t][2][m]) for t in ts] for m in mids},
             "cover": round(acc / total, 4)}
+
+
+def drop_guesses(book: dict, guessed: set, qe: dict, total: float, tol: float = 0.15) -> list[str]:
+    """Drop the name-matched tickers whose quarter-end close is missing or more than `tol` away from
+    the 13F's own price: a wrong match would value the shares at another company's price."""
+    bad = [t for t in book["t"] if t in guessed and not (qe.get(t) and abs(book["p"][book["t"].index(t)] / qe[t] - 1) <= tol)]
+    if not bad:
+        return []
+    keep = [i for i, t in enumerate(book["t"]) if t not in bad]
+    lost = sum(book["p"][i] * sum(v[i] for v in book["s"].values()) for i in range(len(book["t"])) if i not in keep)
+    book["t"] = [book["t"][i] for i in keep]
+    book["p"] = [book["p"][i] for i in keep]
+    book["s"] = {m: [v[i] for i in keep] for m, v in book["s"].items()}
+    book["cover"] = round(book["cover"] - lost / total, 4) if total else book["cover"]
+    return bad
 
 
 def report_unpriced(misses: list, total: float, top: int = 20, log=print) -> None:
@@ -554,9 +581,12 @@ def main() -> None:
     except Exception as e:
         print(f"Small-position mapping skipped: {e}")
     misses: list = []
-    book13f = live_book(books_with_big3, latest, figi, {**lite, **sec_meta}, misses=misses)
+    guessed: set = set()
+    b3_total = sum(r[1] for r in books_with_big3["big3"][latest].values())
+    book13f = live_book(books_with_big3, latest, figi, {**lite, **sec_meta}, misses=misses,
+                        by_name=securities.fallback_map, guessed=guessed)
     print(f"Repricing list: {len(book13f['t'])} tickers, {book13f['cover']:.1%} of the Big Three's 13F")
-    report_unpriced(misses, sum(r[1] for r in books_with_big3["big3"][latest].values()))
+    report_unpriced(misses, b3_total)
     warnings = audit.check(out_views, latest, period_list)
     # The fingerprint changes whenever any filing behind the page changes; the browser polls
     # status.json and reloads the data only when it differs.
@@ -620,6 +650,9 @@ def main() -> None:
     # Each repriced ticker's close on the quarter end, split-adjusted like today's price, so the move
     # since then holds across splits for every ticker (the 13F price itself is from before any split).
     qe = quotes.closes_on_date(book13f["t"], latest)
+    bad = drop_guesses(book13f, guessed, qe, b3_total)
+    print(f"Matched by SEC name: {len(guessed) - len(bad)} kept, {len(bad)} dropped (price off){': ' + ', '.join(bad[:15]) if bad else ''}; "
+          f"live book now {len(book13f['t'])} tickers, {book13f['cover']:.1%}")
     book13f["a"] = [qe.get(t) for t in book13f["t"]]
     # The S&P 500 (SPY) on the 13F quarter end and on each AUM report date: the page takes the AUM's
     # stocks back to its report date with it. Whatever the page cannot price moves with the
