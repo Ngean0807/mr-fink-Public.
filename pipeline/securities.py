@@ -52,8 +52,18 @@ def map_cusips(cusips: list[str]) -> dict[str, dict | None]:
 
 FUND_WORDS = re.compile(r"\b(ETF|FUND|FD|TRUST|TR|INDEX|ISHARES|SPDR|PORTFOLIO|SELECT SECTOR)\b")
 SUFFIX_WORDS = ["INC", "CORP", "CORPORATION", "CO", "COMPANY", "PLC", "PUBLIC", "LTD", "LIMITED", "NV", "N V", "SA", "AG",
-                "HLDGS", "HLDNGS", "HOLDINGS", "GROUP", "INTL", "INTERNATIONAL", "IRELAND", "THE", "NEW", "DE"]
+                "HLDGS", "HLDNGS", "HOLDINGS", "HLDG", "HOLDING", "GROUP", "INTL", "INTERNATIONAL", "IRELAND", "THE", "NEW",
+                "DE", "S A", "SE", "AKTIENGESELLSCHAFT", "AND"]
 SUFFIXES = re.compile(r"\b(" + "|".join(SUFFIX_WORDS) + r")\b")
+# 13F issuer names abbreviate words the SEC writes out ("ARCH CAP GROUP", "TEVA PHARMACEUTICAL INDS",
+# "WHITE MTNS INS GROUP"): both sides are brought to the short form before they are compared.
+ABBREV = {"CAPITAL": "CAP", "INDUSTRIES": "INDS", "INDUSTRIAL": "INDL", "ELECTRIC": "ELEC", "ENTERTAINMENT": "ENTMT",
+          "SYSTEMS": "SYS", "SYSTEM": "SYS", "TECHNOLOGIES": "TECH", "TECHNOLOGY": "TECH", "INSURANCE": "INS",
+          "MOUNTAINS": "MTNS", "BANK": "BK", "PHARMACEUTICALS": "PHARMACEUTICAL", "MANAGEMENT": "MGMT",
+          "FINANCIAL": "FINL", "SERVICES": "SVCS", "RESOURCES": "RES", "PROPERTIES": "PPTYS", "AMERICA": "AMER",
+          "AMERICAN": "AMERN", "INVESTMENT": "INVT", "INVESTMENTS": "INVTS", "PARTNERS": "PARTNERS", "ENTERPRISES": "ENTERPRISES",
+          "COMMUNICATIONS": "COMMUNICATIONS", "LABORATORIES": "LABS", "MANUFACTURING": "MFG", "PRODUCTS": "PRODS",
+          "BANCORPORATION": "BANCORP", "SCIENCES": "SCIENCES", "SOLUTIONS": "SOLUTIONS", "CELLULAR": "CELLULAR"}
 
 
 def _norm(name: str) -> str:
@@ -64,7 +74,7 @@ def _norm(name: str) -> str:
     # ("JOHNSON CONTROLS INTERNATION", "CLEARWATER ANALYTICS HLDGS I").
     if len(words) > 1 and any(w.startswith(words[-1]) and w != words[-1] for w in SUFFIX_WORDS if " " not in w):
         words = words[:-1]
-    return " ".join(words)
+    return " ".join(ABBREV.get(w, w) for w in words)
 
 
 def fallback_map(issuer: str) -> dict | None:
@@ -82,10 +92,12 @@ def fallback_map(issuer: str) -> dict | None:
         return hit(*exact[target])
     # The 13F name can be shorter than the SEC title ("ROYAL CARIBBEAN GROUP" for Royal Caribbean
     # Cruises Ltd): accept a title that starts with it, only when one company fits.
+    # A name at the 13F's full width was cut, maybe mid-word ("COCA-COLA EUROPACIFIC PARTNE").
+    cut = len(issuer.strip()) >= 27
     if len(target.split()) >= 2 and len(target) >= 10:
         fits: dict[str, tuple] = {}
         for norm, ticker, info in titles:  # the SEC lists a company's main ticker first
-            if norm.startswith(target + " "):
+            if norm.startswith(target + " ") or (cut and norm.startswith(target)):
                 fits.setdefault(info["cik"], (ticker, info))
         if len(fits) == 1:
             return hit(*next(iter(fits.values())))
