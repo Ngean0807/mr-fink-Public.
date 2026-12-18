@@ -1788,11 +1788,19 @@
     const r = state.pxRange;
     if (r === "1D" || r === "5D") {
       let pts = (q.intraday || []).slice();
+      let base = r === "1D" ? q.prevClose : pts.length ? pts[0][1] : null;
       if (r === "1D" && pts.length) {
         const lastDay = dayNY(pts[pts.length - 1][0]);
-        pts = pts.filter(([ts]) => dayNY(ts) === lastDay);
+        const today = pts.filter(([ts]) => dayNY(ts) === lastDay);
+        // One live tick on a new day (before the open, or before quotes.json catches up) is not a
+        // chart: show the last full session instead, as quote apps do before the open.
+        if (today.length < 2 && today.length < pts.length) {
+          const prevDay = dayNY(pts[pts.length - today.length - 1][0]);
+          pts = pts.filter(([ts]) => dayNY(ts) === prevDay);
+          base = pts[0][1];
+        } else pts = today;
       }
-      return { pts: pts.map(([ts, p]) => [ts * 1000, p]), base: r === "1D" ? q.prevClose : pts.length ? pts[0][1] : null, intraday: true };
+      return { pts: pts.map(([ts, p]) => [ts * 1000, p]), base, intraday: true };
     }
     const h = histOf(t);
     if (!h) return { pts: [], base: null };

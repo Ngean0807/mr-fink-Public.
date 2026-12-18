@@ -61,8 +61,8 @@ def parse(xml: bytes, url: str) -> list[dict]:
             price = float(_val(t, "transactionAmounts/transactionPricePerShare/value") or 0)
         except ValueError:
             continue
-        if not shares:
-            continue
+        if not shares or price <= 0:
+            continue  # no price per share: not an open-market trade (a gift, plan purchase or award)
         after = _val(t, "postTransactionAmounts/sharesOwnedFollowingTransaction/value")
         for o in owners[:1]:  # joint filings repeat the same trade; count it once
             out.append({
@@ -99,7 +99,8 @@ def company(cik: str, ttl_hours: float, budget: int) -> dict | None:
                 store[acc] = []  # unparseable or not XML: never retried
             _fetched += 1
         trades += store[acc]
-    trades = sorted((t for t in trades if (t["date"] or "") >= since), key=lambda t: t["date"] or "", reverse=True)
+    # price > 0 also drops trades parsed (and stored) before zero-price lines were left out
+    trades = sorted((t for t in trades if (t["date"] or "") >= since and (t.get("price") or 0) > 0), key=lambda t: t["date"] or "", reverse=True)
     buys = [t for t in trades if t["code"] == "P"]
     sells = [t for t in trades if t["code"] == "S"]
     return {

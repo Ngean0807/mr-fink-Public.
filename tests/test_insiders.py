@@ -26,6 +26,11 @@ XML = b"""<?xml version="1.0"?>
       <transactionCoding><transactionCode>P</transactionCode></transactionCoding>
       <transactionAmounts><transactionShares><value>200</value></transactionShares><transactionPricePerShare><value>11</value></transactionPricePerShare></transactionAmounts>
     </nonDerivativeTransaction>
+    <nonDerivativeTransaction>
+      <transactionDate><value>2026-10-04</value></transactionDate>
+      <transactionCoding><transactionCode>P</transactionCode></transactionCoding>
+      <transactionAmounts><transactionShares><value>10500</value></transactionShares><transactionPricePerShare><value>0</value></transactionPricePerShare></transactionAmounts>
+    </nonDerivativeTransaction>
   </nonDerivativeTable>
 </ownershipDocument>"""
 
@@ -33,7 +38,7 @@ XML = b"""<?xml version="1.0"?>
 class InsidersTest(unittest.TestCase):
     def test_only_open_market_trades_count(self):
         t = insiders.parse(XML, "u")
-        self.assertEqual([(x["code"], x["value"]) for x in t], [("S", 12500), ("P", 2200)])  # the award (A) is left out
+        self.assertEqual([(x["code"], x["value"]) for x in t], [("S", 12500), ("P", 2200)])  # the award (A) and the zero-price "purchase" are left out
         self.assertEqual(t[0]["role"], "Director, CEO")
         self.assertTrue(t[0]["plan"])
         self.assertEqual(t[0]["after"], 9000)
