@@ -211,5 +211,4 @@
       });
     },
   });
-  T.chip(() => `<a class="chip" href="#dictionary" ${T.state.page === "dictionary" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--accent)"></span>Dictionary <small>key terms</small></a>`);
 })();

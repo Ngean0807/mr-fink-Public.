@@ -1047,8 +1047,28 @@ svg.lu { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: roun
 .dict-ex { display: block; margin-top: 6px; color: var(--ink); font-size: 14px; }
 .dict-none { margin-top: 16px; }
 @media (max-width: 640px) {
-  .tabbar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .tabbar a { font-size: 10.5px; }
   .dict-tier > summary { padding: 14px 16px; }
   .dict-list { padding: 0 16px 16px; }
 }
+
+/* ---------- Five sections: names in the header on wider screens, the tab bar on phones, and a row of
+   pages under the header for the section you are in (managers on Home). ---------- */
+.topbar-inner { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.worlds { display: flex; gap: 4px; }
+.worlds a { padding: 7px 12px; border-radius: 980px; color: var(--ink-2); font: 500 15px var(--font-ui); white-space: nowrap; text-decoration: none !important; }
+.worlds a:hover { background: var(--surface-2); color: var(--ink); }
+.worlds a[aria-current="page"] { color: var(--ink); background: var(--surface-2); font-weight: 600; }
+@media (max-width: 1180px) { .brand-name > span { display: none; } }
+@media (max-width: 860px) { .worlds a { padding: 7px 9px; font-size: 14px; } .brand-name { display: none; } }
+@media (max-width: 640px) { .topbar-inner { grid-template-columns: auto minmax(0, 1fr) auto; } .worlds { display: none; } }
+.chipbar-inner { justify-content: flex-start; gap: 6px; padding-block: 10px; }
+.chipbar .sub { display: inline-flex; align-items: baseline; gap: 6px; flex: none; height: 34px; align-items: center; padding: 0 14px; border-radius: 980px; background: var(--surface-2); color: var(--ink); font: 500 14px var(--font-ui); white-space: nowrap; text-decoration: none !important; }
+.chipbar .sub:hover { background: var(--chip); }
+.chipbar .sub[aria-current="page"] { background: var(--ink); color: var(--bg); }
+.chipbar .sub small { font: 500 12px var(--font-ui); opacity: .75; }
+.chipbar .sub small:empty { display: none; }
+.chipbar .sub small .change { font-size: 12px; padding: 0; background: none; color: inherit; }
+@media (max-width: 640px) { .chipbar-inner { padding-block: 8px; } .chipbar .sub { height: 32px; padding: 0 12px; font-size: 13.5px; } }
+.suggest .ask-row { border-top: 1px solid var(--line); }
+.suggest .ask-tk { display: inline-grid; place-items: center; min-width: 40px; height: 24px; background: var(--accent); color: #fff; font-weight: 700; }
+.suggest .ask-row b { font-weight: 600; }

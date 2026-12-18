@@ -706,24 +706,36 @@
   }
 
   // ---------- header ----------
-  function renderTape() {
-    const rows = (state.page === "emerging" ? emergingSorted() : state.page === "watch" && watch.length ? watchItems() : state.page === "etfs" && ETF ? etfVisible() : view().rows).slice(0, 12);
-    $("tape").innerHTML = rows.map((r) => {
-      const s = emSec(r);
-      return `<a class="tape-item" href="${state.page === "etfs" ? `#etfs/${s.ticker}` : `#t-${slugOf(s.ticker)}`}"><span class="tape-t">${esc(s.ticker)}</span>${live("px", s.ticker)}${live("pill", s.ticker)}</a>`;
-    }).join("");
+  // ---------- sections: five places for everything, each with its own sub-navigation ----------
+  // Home answers "what is the state of things", Analysis "what exactly do they hold, where does the money go",
+  // Ideas "what is worth a look", Dictionary "what does it mean", Mine "what is happening with my stocks".
+  const WORLDS = {
+    home: [],  // the four manager views, drawn in subNav()
+    analysis: [["analytics", "#analytics", "Brief & charts"], ["etfs", "#etfs", "ETFs"], ["daily", "#daily", "Daily trades"], ["votes", "#votes", "Votes"], ["api", "#api", "Data"]],
+    ideas: [["emerging", "#emerging", "Emerging"], ["signals", "#signals", "Signals"], ["gurus", "#gurus", "Famous investors"], ["israel", "#israel", "Israel"]],
+    dictionary: [],
+    mine: [["watch", "#watchlist", "Watchlist"], ["portfolio", "#portfolio", "My portfolio"], ["today", "#today", "My day"], ["digest", "#digest", "Weekly digest"]],
+  };
+  const pageExists = (k) => (k === "emerging" ? !!D.emerging : ["analytics", "etfs", "watch"].includes(k) || !!EXTRA[k]);
+  function worldOf(page) {
+    if (page === "home") return "home";
+    if (page === "company") return (state.from && state.from !== "company" && worldOf(state.from)) || "home";
+    return Object.keys(WORLDS).find((w) => WORLDS[w].some(([k]) => k === page)) || (page === "dictionary" ? "dictionary" : null);
   }
-  function renderChips() {
-    const watchChip = `<a class="chip chip-watch" href="#watchlist" ${state.page === "watch" ? 'aria-current="page"' : ""}><span class="star" aria-hidden="true">★</span>Watchlist <small>${watch.length || ""}</small></a>`;
-    $("chips").innerHTML = EXTRA_CHIPS_FIRST.map((f) => f()).join("") + watchChip + VIEWS.map((id) => {
-      const t = D.views[id].totals;
-      const sw = id === "big3" ? "background:conic-gradient(var(--blk) 0 33%, var(--vg) 0 66%, var(--ss) 0)" : `background:${mColor(id)}`;
-      const cur = state.view === id;
-      return `<a class="chip" href="#${id}" ${cur && state.page === "home" ? 'aria-current="page"' : ""}><span class="sw" style="${sw}"></span>${MGR_NAME[id]} <small data-live="${aumOf(id) ? "aum" : "b13f"}" data-t="${id}">${liveVal(aumOf(id) ? "aum" : "b13f", id)}</small><small class="chip-chg" data-live="dayv" data-t="${id}">${liveVal("dayv", id)}</small></a>`;
-    }).join("") + (D.emerging ? `<a class="chip chip-em" href="#emerging" ${state.page === "emerging" ? 'aria-current="page"' : ""}><span class="sw em-sw"></span>Emerging <small>${emergingRows().length} small caps</small></a>` : "")
-      + `<a class="chip chip-an" href="#analytics" ${state.page === "analytics" ? 'aria-current="page"' : ""}><svg class="an-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg>Analytics <small>charts</small></a>`
-      + `<a class="chip" href="#etfs" ${state.page === "etfs" ? 'aria-current="page"' : ""}><span class="sw" style="background:linear-gradient(90deg,var(--blk) 0 33%,var(--vg) 0 66%,var(--ss) 0)"></span>ETFs <small>iShares · Vanguard · SPDR</small></a>`
-      + EXTRA_CHIPS.map((f) => f()).join("");
+  function subNav(world) {
+    if (world === "home") return VIEWS.map((id) => `<a class="sub" href="#${id}" ${state.page === "home" && state.view === id ? 'aria-current="page"' : ""}>${MGR_NAME[id]}<small class="chip-chg" data-live="dayv" data-t="${id}">${liveVal("dayv", id)}</small></a>`).join("");
+    return (WORLDS[world] || []).filter(([k]) => pageExists(k)).map(([k, h, l]) => `<a class="sub" href="${h}" ${state.page === k ? 'aria-current="page"' : ""}>${l}</a>`).join("");
+  }
+  function renderNav() {
+    const w = worldOf(state.page);
+    document.querySelectorAll("#tabbar [data-tb], #worlds [data-tb]").forEach((x) => {
+      const items = (WORLDS[x.dataset.tb] || []).filter(([k]) => pageExists(k));
+      if (items.length) x.setAttribute("href", items[0][1]);  // a section opens on its first page that exists
+      if (x.dataset.tb === w) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
+    });
+    const html = state.page === "company" ? "" : subNav(w);
+    $("chips").innerHTML = html;
+    $("subnav").hidden = !html;
   }
 
   function renderLive() {
@@ -761,25 +773,32 @@
       list.sort((a, b) => b.held - a.held);
       return list.slice(0, 8);
     }
+    // A question (several words, a question mark, or Hebrew) can also go to Ask, from the same box.
+    const askable = () => { const v = q.value.trim(); return v.length > 2 && EXTRA.ask && (/\s/.test(v) || /[?\u0590-\u05ff]/.test(v)); };
+    const askRow = (i) => `<a href="#ask" class="ask-row" data-ask role="option" aria-selected="${i === sel}"><span class="tk ask-tk" aria-hidden="true">?</span><span class="nm">Ask Trintel: <b translate="no">${esc(q.value.trim())}</b></span><span class="muted">Ask</span></a>`;
     function draw() {
-      const r = results();
-      box.innerHTML = r.length
+      const r = results(), ask = askable();
+      box.innerHTML = (r.length
         ? r.map(({ s, held }, i) => `<a href="${s.href || `#t-${slugOf(s.ticker)}`}" role="option" aria-selected="${i === sel}">${s.href ? `<span class="tk" style="background:${mColor(s.manager)}">${esc(s.ticker)}</span>` : tkChip(s)}<span class="nm">${esc(niceName(s.name))}</span><span class="muted">${held > 0 ? usd(held) + " held" : held === -2 ? "ETF" : ""}</span></a>`).join("")
-        : `<div class="empty">No holding matches “${esc(q.value)}”. Trintel covers the Big Three’s largest company holdings.</div>`;
+        : ask ? "" : `<div class="empty">No holding matches “${esc(q.value)}”. Trintel covers the Big Three’s largest company holdings.</div>`)
+        + (ask ? askRow(r.length) : "");
       box.hidden = false;
       q.setAttribute("aria-expanded", "true");
     }
+    function goAsk() { pendingAsk = q.value.trim(); q.value = ""; close(); q.blur(); if (location.hash === "#ask") render(); else location.hash = "ask"; }
     function close() { box.hidden = true; sel = -1; q.setAttribute("aria-expanded", "false"); }
     q.addEventListener("focus", draw);
     q.addEventListener("input", () => { sel = -1; draw(); });
     q.addEventListener("keydown", (e) => {
       const r = results();
-      if (e.key === "ArrowDown") { sel = Math.min(r.length - 1, sel + 1); draw(); e.preventDefault(); }
+      const n = r.length + (askable() ? 1 : 0);
+      if (e.key === "ArrowDown") { sel = Math.min(n - 1, sel + 1); draw(); e.preventDefault(); }
       else if (e.key === "ArrowUp") { sel = Math.max(0, sel - 1); draw(); e.preventDefault(); }
+      else if (e.key === "Enter" && askable() && (sel === r.length || (sel < 0 && (!r.length || /[?\u0590-\u05ff]/.test(q.value))))) { e.preventDefault(); goAsk(); }
       else if (e.key === "Enter") { const pick = r[Math.max(0, sel)]; if (pick) { location.hash = pick.s.href ? pick.s.href.slice(1) : "t-" + slugOf(pick.s.ticker); q.value = ""; close(); q.blur(); } }
       else if (e.key === "Escape") { close(); q.blur(); }
     });
-    box.addEventListener("click", () => { q.value = ""; close(); });
+    box.addEventListener("click", (e) => { if (e.target.closest("[data-ask]")) { e.preventDefault(); goAsk(); return; } q.value = ""; close(); });
     document.addEventListener("click", (e) => { if (!e.target.closest(".search")) close(); });
   }
 
@@ -2558,10 +2577,7 @@
   // ---------- routing ----------
   function render() {
     hideTip();
-    const tb = state.page === "home" || state.page === "company" ? "home" : state.page;
-    document.querySelectorAll("#tabbar [data-tb]").forEach((x) => { if (x.dataset.tb === tb) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
-    renderChips();
-    renderTape();
+    renderNav();
     if (state.page === "company") renderCompany();
     else if (state.page === "emerging") renderEmerging();
     else if (state.page === "watch") renderWatch();
@@ -2921,13 +2937,14 @@
   }
 
   // ---------- pages added by pro.js (window.TRINTEL) ----------
-  const EXTRA = {}, EXTRA_CHIPS = [], EXTRA_CHIPS_FIRST = [], EXTRA_CO = [], ON_BOOT = [];
+  const EXTRA = {}, EXTRA_CO = [], ON_BOOT = [];
+  let pendingAsk = null;  // a question typed in the search box, for the Ask page to send
   window.TRINTEL = {
     get D() { return D; }, get Q() { return Q; }, get watch() { return watch; }, state,
     $, esc, usd, usdS, num, pct, pp, signed, pill, dateL, ago, qlabel, niceName, tkChip, live, pxOf, dayChg, mColor, dot, liveV, benchMove,
     styleOf, styleTag, MGR_NAME, MGRS, VIEWS, aumOf, holder, anySec, isWatched, toggleWatch, toast, render, exportBtn, slugOf,
     secByTicker: (t) => Object.values(D.securities).find((s) => s.ticker === t) || emergingAll().find((r) => r.ticker === t),
-    get pushUrl() { return PUSH_URL; }, page(name, def) { EXTRA[name] = def; }, chip(fn, first) { (first ? EXTRA_CHIPS_FIRST : EXTRA_CHIPS).push(fn); }, feedTitle, company(fn) { EXTRA_CO.push(fn); }, onBoot(fn) { if (D) fn(); else ON_BOOT.push(fn); },
+    get pushUrl() { return PUSH_URL; }, page(name, def) { EXTRA[name] = def; }, feedTitle, takeAsk() { const x = pendingAsk; pendingAsk = null; return x; }, company(fn) { EXTRA_CO.push(fn); }, onBoot(fn) { if (D) fn(); else ON_BOOT.push(fn); },
     rerender(pages) { if (!pages || pages.includes(state.page)) render(); },
   };
   function boot(data) {
@@ -2969,7 +2986,6 @@
           document.querySelectorAll(".co-acts [data-follow]").forEach((b) => { b.setAttribute("aria-pressed", isWatched(t)); b.textContent = isWatched(t) ? "★ Following" : "☆ Follow"; });
           const panel = $("alert-panel"), s0 = bySlug(state.slug);
           if (panel && s0) panel.innerHTML = alertPanel(s0);
-          renderChips();
         } else render();
       }
     });
