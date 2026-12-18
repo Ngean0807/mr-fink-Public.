@@ -708,13 +708,13 @@
   // ---------- header ----------
   // ---------- sections: five places for everything, each with its own sub-navigation ----------
   // Home answers "what is the state of things", Analysis "what exactly do they hold, where does the money go",
-  // Ideas "what is worth a look", Dictionary "what does it mean", Mine "what is happening with my stocks".
+  // Insights "what is worth a look", Dictionary "what does it mean", For You "what is happening with my stocks".
   const WORLDS = {
     home: [],  // the four manager views, drawn in subNav()
     analysis: [["analytics", "#analytics", "Brief & charts"], ["etfs", "#etfs", "ETFs"], ["daily", "#daily", "Daily trades"], ["votes", "#votes", "Votes"], ["api", "#api", "Data"]],
     ideas: [["emerging", "#emerging", "Emerging"], ["signals", "#signals", "Signals"], ["gurus", "#gurus", "Famous investors"], ["israel", "#israel", "Israel"]],
     dictionary: [],
-    mine: [["watch", "#watchlist", "Watchlist"], ["portfolio", "#portfolio", "My portfolio"], ["today", "#today", "My day"], ["digest", "#digest", "Weekly digest"]],
+    mine: [["watch", "#watchlist", "Watchlist"], ["portfolio", "#portfolio", "Portfolio"], ["today", "#today", "Today"], ["digest", "#digest", "Weekly digest"]],
   };
   const pageExists = (k) => (k === "emerging" ? !!D.emerging : ["analytics", "etfs", "watch"].includes(k) || !!EXTRA[k]);
   function worldOf(page) {
