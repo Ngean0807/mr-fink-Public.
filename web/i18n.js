@@ -42,7 +42,7 @@
   document.documentElement.dir = "rtl";
   const font = document.createElement("link");
   font.rel = "stylesheet";
-  font.href = "https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap";
+  font.href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600&display=swap";
   document.head.appendChild(font);
 
   const I = window.MRFINK_I18N;  // dictionary and patterns (i18n-he.js)

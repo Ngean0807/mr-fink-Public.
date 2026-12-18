@@ -2,62 +2,66 @@
    chips, a hero figure with range chips over a clean area chart, the holdings list as the main
    column and a right rail of key stats, movers and the live EDGAR feed. Company pages share the grid. */
 :root {
+  /* Clean fintech palette: Radix Colors scales (github.com/radix-ui/colors, MIT) — slate neutrals, indigo accent,
+     green/red only for gains and losses. Every text pair below passes WCAG AA (4.5:1) on its background. */
   --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f8f9fa;
-  --chip: #f1f3f4;
-  --ink: #202124;
-  --ink-2: #5f6368;
-  --muted: #80868b;
-  --line: #e8eaed;
-  --line-strong: #dadce0;
-  --accent: #1a73e8;
-  --accent-ink: #1967d2;
-  --accent-soft: #e8f0fe;
-  --pos: #137333;
-  --pos-soft: #e6f4ea;
-  --pos-line: #188038;
-  --neg: #a50e0e;
-  --neg-soft: #fce8e6;
-  --neg-line: #d93025;
-  --warn: #b06000;
-  --warn-soft: #fef7e0;
+  --surface-2: #f9f9fb;
+  --chip: #f0f0f3;
+  --ink: #1c2024;
+  --ink-2: #60646c;
+  --muted: #6b6e76;
+  --line: #e8e8ec;
+  --line-strong: #d9d9e0;
+  --field: #8b8d98;  /* input and select borders: 3:1 against white, as WCAG asks of form controls */
+  --accent: #3e63dd;
+  --accent-ink: #3a5bc7;
+  --accent-soft: #edf2fe;
+  --pos: #1d7a51;
+  --pos-soft: #e6f6eb;
+  --pos-line: #2b9a66;
+  --neg: #c0272c;
+  --neg-soft: #feebec;
+  --neg-line: #e5484d;
+  --warn: #9a5a00;
+  --warn-soft: #fff7c2;
   --blk: #000000;  /* BlackRock black, Vanguard red, State Street blue */
   --vg: #96151d;
   --ss: #0033a1;
   --c-gold: #b07d00; --c-purple: #8a4fbf; --blk-ink: #fff;  /* chart colours that are not a manager */
-  --heat-1: #e8f0fe;
-  --heat-2: #d2e3fc;
-  --heat-3: #aecbfa;
-  --heat-4: #8ab4f8;
-  --heat-ink: #0b1f3f;
-  --shadow: 0 1px 2px rgba(60, 64, 67, .3), 0 1px 3px 1px rgba(60, 64, 67, .15);
+  --heat-1: #edf2fe;
+  --heat-2: #e1e9ff;
+  --heat-3: #d2deff;
+  --heat-4: #abbdf9;
+  --heat-ink: #1f2d5c;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 4px 16px rgba(16, 24, 40, .10);
 
-  --font-ui: "Google Sans", "Roboto", "Helvetica Neue", Arial, sans-serif;
-  --font-body: "Roboto", "Helvetica Neue", Arial, sans-serif;
+  /* IBM Plex (github.com/IBM/plex, OFL): one family for English and Hebrew, with tabular figures for prices. */
+  --font-ui: "IBM Plex Sans", "IBM Plex Sans Hebrew", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-body: var(--font-ui);
 
-  --radius: 8px;
+  --radius: 12px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #202124; --surface: #202124; --surface-2: #28292c; --chip: #303134; --ink: #e8eaed; --ink-2: #bdc1c6;
-    --muted: #9aa0a6; --line: #3c4043; --line-strong: #5f6368; --accent: #8ab4f8; --accent-ink: #8ab4f8; --accent-soft: #283a55;
-    --pos: #81c995; --pos-soft: #1e3a2a; --pos-line: #81c995; --neg: #f28b82; --neg-soft: #4a2522; --neg-line: #f28b82;
-    --warn: #fdd663; --warn-soft: #42392a;
+    --bg: #111113; --surface: #18191b; --surface-2: #212225; --chip: #272a2d; --ink: #edeef0; --ink-2: #b0b4ba;
+    --muted: #9599a1; --line: #2e3135; --line-strong: #43484e; --field: #696e77; --accent: #9eb1ff; --accent-ink: #9eb1ff; --accent-soft: #182449;
+    --pos: #3dd68c; --pos-soft: #132d21; --pos-line: #3dd68c; --neg: #ff9592; --neg-soft: #3b1219; --neg-line: #ff9592;
+    --warn: #ffca16; --warn-soft: #302008;
     --blk: #e8eaed; --vg: #e0525b; --ss: #5b8def; --c-gold: #b3841a; --c-purple: #9d68d6; --blk-ink: #000;
-    --heat-1: #24324a; --heat-2: #2c4366; --heat-3: #355686; --heat-4: #4170b0; --heat-ink: #ffffff;
-    --shadow: 0 1px 3px rgba(0, 0, 0, .6), 0 4px 8px 3px rgba(0, 0, 0, .3);
+    --heat-1: #182449; --heat-2: #1d2e62; --heat-3: #253974; --heat-4: #3a4f97; --heat-ink: #ffffff;
+    --shadow: 0 1px 3px rgba(0, 0, 0, .6), 0 4px 16px rgba(0, 0, 0, .4);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #202124; --surface: #202124; --surface-2: #28292c; --chip: #303134; --ink: #e8eaed; --ink-2: #bdc1c6;
-  --muted: #9aa0a6; --line: #3c4043; --line-strong: #5f6368; --accent: #8ab4f8; --accent-ink: #8ab4f8; --accent-soft: #283a55;
-  --pos: #81c995; --pos-soft: #1e3a2a; --pos-line: #81c995; --neg: #f28b82; --neg-soft: #4a2522; --neg-line: #f28b82;
-  --warn: #fdd663; --warn-soft: #42392a;
+  --bg: #111113; --surface: #18191b; --surface-2: #212225; --chip: #272a2d; --ink: #edeef0; --ink-2: #b0b4ba;
+  --muted: #9599a1; --line: #2e3135; --line-strong: #43484e; --field: #696e77; --accent: #9eb1ff; --accent-ink: #9eb1ff; --accent-soft: #182449;
+  --pos: #3dd68c; --pos-soft: #132d21; --pos-line: #3dd68c; --neg: #ff9592; --neg-soft: #3b1219; --neg-line: #ff9592;
+  --warn: #ffca16; --warn-soft: #302008;
   --blk: #e8eaed; --vg: #e0525b; --ss: #5b8def; --c-gold: #b3841a; --c-purple: #9d68d6; --blk-ink: #000;
-  --heat-1: #24324a; --heat-2: #2c4366; --heat-3: #355686; --heat-4: #4170b0; --heat-ink: #ffffff;
-  --shadow: 0 1px 3px rgba(0, 0, 0, .6), 0 4px 8px 3px rgba(0, 0, 0, .3);
+  --heat-1: #182449; --heat-2: #1d2e62; --heat-3: #253974; --heat-4: #3a4f97; --heat-ink: #ffffff;
+  --shadow: 0 1px 3px rgba(0, 0, 0, .6), 0 4px 16px rgba(0, 0, 0, .4);
   color-scheme: dark;
 }
 
@@ -66,7 +70,7 @@ html, body { margin: 0; }
 body {
   background: var(--bg);
   color: var(--ink);
-  font: 400 14px/1.45 var(--font-body);
+  font: 400 15px/1.5 var(--font-body);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
@@ -585,9 +589,9 @@ sup { font-size: 10px; color: var(--muted); }
 .tbl td.etf-wrap, .own-table td.etf-wrap, .etf-top, .etf-top * { white-space: normal; }
 
 /* ---------- Language switch, and Hebrew (right to left). Nothing below applies in English except .lang. ---------- */
-.lang { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; flex: none; font: 500 14px "Rubik", var(--font-ui); display: grid; place-items: center; }
+.lang { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; flex: none; font: 500 14px var(--font-ui); display: grid; place-items: center; }
 .lang:hover { background: var(--chip); }
-[dir="rtl"] { --font-ui: "Google Sans", "Rubik", "Roboto", Arial, sans-serif; --font-body: "Roboto", "Rubik", Arial, sans-serif; }
+[dir="rtl"] { --font-ui: "IBM Plex Sans Hebrew", "IBM Plex Sans", system-ui, Arial, sans-serif; --font-body: var(--font-ui); }
 [dir="rtl"] body { font-family: var(--font-body); }
 /* Mixed Hebrew and English: each piece of text takes the direction of its own first letter, so names, tickers and
    signed numbers (+3.2%, -$1.2B) read the same as in English. */
@@ -806,3 +810,69 @@ code.copy { cursor: pointer; font-size: 12px; padding: 2px 6px; border-radius: 4
 .kv.plain dd { text-align: end; }
 .card-foot { padding: 0 16px; margin: 0 0 10px; line-height: 1.45; }
 .card-foot + .card-foot { margin-top: -6px; }
+
+/* ---------- Clean fintech layer ----------
+   One calm surface, quiet chrome, big clear numbers. Colour is kept for meaning (gains, losses, the three managers),
+   labels are in sentence case rather than small capitals, and nothing that carries text is smaller than 12px. */
+h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
+.hero h1 { font-size: 30px; line-height: 1.2; }
+.hero-sub { font-size: 15px; }
+.figure-value { font: 600 44px/1.05 var(--font-ui); letter-spacing: -.03em; }
+.figure-chg { font-weight: 600; }
+.f13-value { font-weight: 600; }
+.section h2 { font-size: 20px; }
+.card-head h2, .an-h h2, .np-top h2 { font-weight: 600; }
+.crumbs, .kv dt, .kl { text-transform: none; letter-spacing: 0; font: 500 12.5px/1.5 var(--font-ui); }
+.crumbs { color: var(--muted); }
+.section .note, .count, .figure-note, .foot, .an-h .note, .owners .note, .card-sub { font-size: 13px; }
+.badge, .flag, .sty, .tbl .rk small { font-size: 12px; }
+.kv div { font-size: 14px; }
+
+/* Header, manager chips and price tape read as one white band with a single hairline under it. */
+.topbar, .chipbar { border-bottom: 0; }
+.tapebar { border-bottom: 1px solid var(--line); }
+.search input { border-radius: 12px; background: var(--chip); }
+.search input:focus { background: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
+.suggest { border-radius: 12px; border: 1px solid var(--line); }
+.chip, .live, .bell, .lang, .back, .follow, .btn { border-color: transparent; background: var(--chip); }
+.chip:hover, .bell:hover, .lang:hover, .back:hover, .follow:hover, .btn:hover { background: var(--line); }
+.chip[aria-current="page"], .chip[aria-pressed="true"], .follow[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.btn { height: 36px; padding: 0 16px; border-radius: 18px; }
+.btn.primary { background: var(--accent); color: var(--surface); }
+.btn.primary:hover { background: var(--accent-ink); }
+.change { border-radius: 999px; font-weight: 600; }
+.tk { border-radius: 8px; font-weight: 600; }
+
+/* Time ranges as a segmented control: the chosen one is a solid pill. */
+.rangebar { border-bottom: 0; }
+.ranges { background: var(--chip); border-radius: 999px; padding: 3px; gap: 2px; }
+.range { border: 0; margin: 0; padding: 6px 14px; border-radius: 999px; color: var(--ink-2); }
+.range:hover { background: var(--line); color: var(--ink); }
+.range[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
+.tab[aria-pressed="true"] { font-weight: 600; }
+
+/* Cards and tables: one hairline, rounder corners, no tinted header band. */
+.card, .an-p, .kpis, .table-scroll, .callout, .season, .alert-panel, .sector-etfs, .bridge4 { border-radius: 14px; }
+.tbl thead th { background: var(--surface); color: var(--muted); box-shadow: inset 0 -1px 0 var(--line); }
+.tbl .v { font-weight: 600; }
+.kv dd { font-weight: 600; }
+.kv2 { font-weight: 600; letter-spacing: -.01em; }
+.callout, .season { background: var(--surface-2); }
+
+/* Form controls: a visible 3:1 border so they read as fields. */
+.filter input, .sortby select, .filters input[type="number"], .filters select, .pf-input textarea, .ask-form textarea { border-color: var(--field); }
+.filter input { border-radius: 12px; }
+.filter input:focus, .sortby select:focus, .filters :is(input, select):focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Line icons from Lucide (github.com/lucide-icons/lucide, ISC). */
+svg.lu { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.search svg.lu { color: var(--ink-2); }
+.bell svg.lu { color: var(--ink); }
+.tabbar svg.lu { stroke-width: 1.8; }
+.tabbar a[aria-current="page"] { font-weight: 600; }
+
+@media (max-width: 640px) {
+  .hero h1 { font-size: 24px; }
+  .figure-value { font-size: 36px; }
+  .range { padding: 6px 11px; }
+}
