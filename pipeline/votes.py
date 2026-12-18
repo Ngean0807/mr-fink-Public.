@@ -174,7 +174,7 @@ def build(log=print) -> dict | None:
                 contested.append({"t": t, "n": c["n"], **it, "against": against})
     contested.sort(key=lambda x: (-len(x["against"]), x["date"]), reverse=False)
     out = {"funds": {mid: fund for mid, fund, _, _ in FLAGSHIP if mid in per}, "period": max((it["date"] for c in companies.values() for it in c["items"].values()), default=None),
-           "summary": summary, "companies": len(companies), "contested": contested[:150]}
+           "summary": summary, "companies": len(companies), "tickers": sorted(companies), "contested": contested[:150]}
     OUT.write_text(json.dumps(out, separators=(",", ":")))
     log(f"votes: {len(companies)} companies, " + ", ".join(f"{m} {s['proposals']} votes" for m, s in summary.items()))
     return out

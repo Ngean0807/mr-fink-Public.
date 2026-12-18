@@ -218,7 +218,7 @@
     "How the Big Three voted": "איך שלוש הגדולות הצביעו",
     "All proxy votes": "כל ההצבעות",
     "Proxy votes could not be loaded.": "לא הצלחנו לטעון את ההצבעות.",
-    "Management backs its own proposals and opposes shareholders’; a vote is against management when it goes the other way (a withheld vote on a director counts as against). Source: the funds’ Form N-PX on SEC EDGAR. Each company page lists all of its votes.": "ההנהלה תומכת בהצעות שלה ומתנגדת להצעות של בעלי המניות; הצבעה נגד ההנהלה היא הצבעה בכיוון ההפוך (הימנעות בבחירת דירקטור נחשבת כנגד). מקור: דוחות N-PX של הקרנות ב-SEC EDGAR. בעמוד של כל חברה מופיעות כל ההצבעות שלה.",
+    "Management backs its own proposals and opposes shareholders’; a vote is against management when it goes the other way (a withheld vote on a director counts as against). Source: the funds’ Form N-PX on SEC EDGAR; proposals are quoted as filed. Each company page lists all of its votes.": "ההנהלה תומכת בהצעות שלה ומתנגדת להצעות של בעלי המניות; הצבעה נגד ההנהלה היא הצבעה בכיוון ההפוך (הימנעות בבחירת דירקטור נחשבת כנגד). מקור: דוחות N-PX של הקרנות ב-SEC EDGAR; נוסח ההצעות מובא כפי שהוגש, באנגלית. בעמוד של כל חברה מופיעות כל ההצבעות שלה.",
     "Corporate Governance": "ממשל תאגידי",
     "Shareholder Rights And Defenses": "זכויות בעלי מניות והגנות",
     "Environment Or Climate": "סביבה או אקלים",
@@ -366,7 +366,7 @@
   P("(.+), filed {D}", (m, v) => `${m[1]}, הוגש ב-${v(m[2])}`);
   P("Every shareholder-meeting vote of each manager’s flagship S&P 500 fund \\((.+)\\), from Form N-PX for the year to {D}\\.", (m, v) =>
     `כל ההצבעות באסיפות בעלי המניות של קרן S&P 500 המרכזית של כל מנהלת (${m[1].replace("BlackRock", "בלקרוק").replace("Vanguard", "ואנגארד").replace("State Street", "סטייט סטריט")}), מדוחות N-PX לשנה שהסתיימה ב-${v(m[2])}.`);
-  P("Shareholder meeting of {D}, through each manager’s flagship S&P 500 fund \\(Form N-PX\\)\\.", (m, v) => `אסיפת בעלי המניות מ-${v(m[1])}, דרך קרן S&P 500 המרכזית של כל מנהלת (דוח N-PX).`);
+  P("Shareholder meeting of {D}, through each manager’s flagship S&P 500 fund \\(Form N-PX\\)\\. Proposals are quoted as filed\\.", (m, v) => `אסיפת בעלי המניות מ-${v(m[1])}, דרך קרן S&P 500 המרכזית של כל מנהלת (דוח N-PX). נוסח ההצעות מובא כפי שהוגש, באנגלית.`);
   P("(Shareholder|Company) proposal · (.+)", (m) => `${m[1] === "Shareholder" ? "הצעה של בעלי מניות" : "הצעה של החברה"} · ${I.dict[m[2]] || m[2]}`);
   P("of {N}", (m, v) => `מתוך ${v(m[1])}`);
   P("{D} – {D}( · this week so far)?", (m, v) => `${v(m[1])} – ${v(m[2])}${m[3] ? " · השבוע עד עכשיו" : ""}`);

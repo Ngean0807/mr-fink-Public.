@@ -1035,6 +1035,9 @@
   P("(BlackRock|Vanguard|State Street) holdings for {Q}", (m, v) => `האחזקות של ${v(m[1])} ל-${v(m[2])}`);
   P("(BlackRock|Vanguard|State Street) notice: reported by affiliates", (m, v) => `${v(m[1])}: הודעה, דווח על ידי חברות קשורות`);
   P("(BlackRock|Vanguard|State Street) owns {N} of {T}", (m, v) => `${v(m[1])} מחזיקה ${v(m[2])} מ-${m[3]}`);
+  P("{X} owns {N} of {T}", (m, v) => `${v(m[1])} מחזיקה ${v(m[2])} מ-${m[3]}`);
+  P("One (BlackRock|Vanguard|State Street) adviser, not the whole firm · as of {D}", (m, v) => `גוף אחד של ${v(m[1])}, לא כל החברה · נכון ל-${v(m[2])}`);
+  P("One (BlackRock|Vanguard|State Street) adviser, not the whole firm · 13D, active stake", (m, v) => `גוף אחד של ${v(m[1])}, לא כל החברה · 13D, אחזקה עם כוונה להשפיע`);
   P("{X} · as of {D}", (m, v) => `${v(m[1])} · נכון ל-${v(m[2])}`);
   P("as of {D}", (m, v) => `נכון ל-${v(m[1])}`);
   // total AUM (each manager's own report) next to the 13F
