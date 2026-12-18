@@ -58,3 +58,29 @@ class IntradayCacheTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LegalNameTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.patch = mock.patch.object(edgar, "CACHE_DIR", Path(self.tmp.name))
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+        self.tmp.cleanup()
+
+    def test_history_keeps_the_long_name(self):
+        res = {"meta": {"longName": "Amazon.com, Inc."}, "timestamp": [86400, 172800],
+               "indicators": {"quote": [{"close": [10.0, 11.0]}]}}
+        with mock.patch.object(quotes, "_get", return_value={"chart": {"result": [res]}}):
+            h = quotes.history("AMZN")
+        self.assertEqual(h["n"], "Amazon.com, Inc.")
+        self.assertEqual(quotes.legal_name(h), "Amazon.com, Inc.")
+        self.assertNotIn("n", quotes.strip_names({"AMZN": h})["AMZN"])
+
+    def test_legal_name_tidies_or_declines(self):
+        self.assertEqual(quotes.legal_name({"n": " AT&amp;T  Inc. "}), "AT&T Inc.")
+        self.assertIsNone(quotes.legal_name({"n": "BRK-B"}))
+        self.assertIsNone(quotes.legal_name({}))
+        self.assertIsNone(quotes.legal_name(None))

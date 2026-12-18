@@ -19,6 +19,8 @@
     "Live": "בזמן אמת",
     "Delayed": "בעיכוב",
     "just now": "עכשיו",
+    "yesterday": "אתמול",
+    "See the latest filings": "לדיווחים האחרונים",
     "today": "היום",
     "EDGAR is re-read on a schedule; the page updates itself when a manager or company files.": "האתר בודק את מאגר הדיווחים של ה-SEC כל כמה דקות, והעמוד מתעדכן לבד כשמנהלת השקעות או חברה מדווחות.",
     "A saved copy of the data. The hosted version updates itself from EDGAR.": "עותק שמור של הנתונים. הגרסה שבאתר מתעדכנת לבד מה-SEC.",
@@ -81,10 +83,13 @@
     "Total today": "סך הכול היום",
     "Change today": "שינוי היום",
     "Share in US stocks": "החלק במניות אמריקאיות",
+    "Share in U.S. stocks": "החלק במניות אמריקאיות",
     "Last reported:": "דווח לאחרונה:",
     "Today’s total adds the move in its stocks since then; bonds and cash stay at the reported value.": "הסכום של היום מוסיף את תנועת המניות מאז; אג״ח ומזומן נשארים לפי הסכום שדווח.",
     "US stock portfolio": "תיק המניות האמריקאיות",
+    "U.S. stock portfolio": "תיק המניות האמריקאיות",
     "The US-listed stocks in the quarterly 13F report. The chart and table on this page show this portfolio.": "המניות הנסחרות בארה״ב מתוך הדוח הרבעוני (13F). הגרף והטבלה בעמוד הזה מציגים את התיק הזה.",
+    "The U.S.-listed stocks in the quarterly 13F report. The chart and table on this page show this portfolio.": "המניות הנסחרות בארה״ב מתוך הדוח הרבעוני (13F). הגרף והטבלה בעמוד הזה מציגים את התיק הזה.",
     "Change since then": "שינוי מאז",
     "What’s inside": "מה יש בתיק",
     "Stocks and funds held": "מניות וקרנות בתיק",
@@ -117,6 +122,15 @@
     "left every Big Three book (acquired or delisted).": "יצאו מהתיק של כל שלוש הגדולות (נרכשו או נמחקו מהמסחר).",
     "Show fewer": "פחות",
     "Compare managers": "השוואה בין המנהלות",
+    "BlackRock, Vanguard and State Street": "בלקרוק, ואנגארד וסטייט סטריט",
+    "View holdings": "לצפייה באחזקות",
+    "Total assets under management, valued at today’s prices.": "סך הנכסים המנוהלים, לפי המחירים של היום.",
+    "U.S.-listed stocks reported on Form 13F": "מניות אמריקאיות שדווחו בטופס 13F",
+    "Form 13F covers only U.S.-listed stocks. Bonds, non-U.S. stocks, cash and private funds are not included. The chart and tables below are drawn from Form 13F.":
+      "טופס 13F כולל רק מניות שנסחרות בארה״ב. אג״ח, מניות שאינן אמריקאיות, מזומן וקרנות פרטיות אינם כלולים בו. הגרף והטבלאות שלמטה מבוססים על טופס 13F.",
+    "Stocks and funds in the latest Form 13F.": "מניות וקרנות בטופס 13F האחרון.",
+    "Typical stake": "אחזקה טיפוסית",
+    "The typical share of a top‑50 company that the three firms own together.": "החלק הטיפוסי שהשלוש מחזיקות יחד בחברה מ-50 הגדולות.",
     "Latest SEC filings": "הדיווחים האחרונים ל-SEC",
     "Notification settings": "הגדרות התראות",
     "Unread": "לא נקראו",
@@ -356,6 +370,7 @@
     "Net buying last quarter": "קניות פחות מכירות ברבעון האחרון",
     "Big Three combined, Δ shares × quarter-end price": "שלוש הגדולות ביחד, שינוי במניות × מחיר בסוף הרבעון",
     "Largest US banks": "הבנקים הגדולים בארה״ב",
+    "Largest U.S. banks": "הבנקים הגדולים בארה״ב",
     "prices live": "מחירים עכשיו",
     "Bank": "בנק",
     "Stake = shares held ÷ shares outstanding. Market cap and P/E use the live price with the latest reported shares and earnings. The first row is highlighted for comparison.": "חלק מהחברה = המניות שהן מחזיקות ÷ כל המניות של החברה. שווי השוק ומכפיל הרווח לפי המחיר עכשיו ומספר המניות והרווח האחרונים שדווחו. השורה הראשונה מודגשת להשוואה.",
@@ -551,6 +566,8 @@
     "A to Z": "לפי שם",
     "Best year first": "התשואה השנתית הגבוהה קודם",
     "Worst year first": "התשואה השנתית הנמוכה קודם",
+    "Select Sector SPDR · Vanguard sector · iShares US sector. Tap a fund for its full name and largest holdings. “Best year” ranks sectors by the three funds’ average 1-year return.":
+      "קרנות הענפים של SPDR, Vanguard ו-iShares. לחצו על קרן כדי לראות את השם המלא שלה ואת האחזקות הגדולות. ״השנה הטובה ביותר״ מסדר את הענפים לפי התשואה הממוצעת של שלוש הקרנות בשנה האחרונה.",
     "Select Sector SPDR · Vanguard sector · iShares U.S. sector. Tap a fund for its full name and largest holdings. “Best year” ranks sectors by the three funds’ average 1-year return.":
       "קרנות הענפים של SPDR, Vanguard ו-iShares. לחצו על קרן כדי לראות את השם המלא שלה ואת האחזקות הגדולות. ״השנה הטובה ביותר״ מסדר את הענפים לפי התשואה הממוצעת של שלוש הקרנות בשנה האחרונה.",
     "Largest holdings": "האחזקות הגדולות",
@@ -918,8 +935,8 @@
 
 
   // ---------- texts with values in them ----------
-  const N = "([+\\-−]?\\$?[+\\-−]?\\d[\\d,]*(?:\\.\\d+)?(?:[KMBT]|%)?)";
-  const D = "((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \\d{1,2}, \\d{4})";
+  const N = "([+\\-−]?\\$?[+\\-−]?\\d[\\d,]*(?:\\.\\d+)?(?:[KMBT]|%| thousand| million| billion| trillion)?)";
+  const D = "((?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \\d{1,2}, \\d{4})";
   const Q = "(Q[1-4] (?:\\d{4}|’\\d\\d))";
   const X = "(.+?)";
   const T = "([A-Z][A-Z0-9.\\-]{0,9}(?: / [A-Z][A-Z0-9.\\-]{0,9})*)";  // ticker(s)
@@ -928,11 +945,13 @@
   const plural = (n, one, many) => (String(n).replace(/[^\d.]/g, "") === "1" ? one : many);
 
   // time
-  P("(\\d+) min ago", (m) => `לפני ${m[1]} דק׳`);
-  P("(\\d+) h ago", (m) => (m[1] === "1" ? "לפני שעה" : `לפני ${m[1]} שעות`));
-  P("(\\d+) d ago", (m) => (m[1] === "1" ? "אתמול" : `לפני ${m[1]} ימים`));
-  P("(Live|Delayed) · SEC checked (.+)", (m, v) => `${m[1] === "Live" ? "בזמן אמת" : "בעיכוב"} · נבדק ${v(m[2])}`);
-  P("Snapshot · SEC data {D}", (m, v) => `עותק שמור · נתוני SEC מ-${v(m[1])}`);
+  P("(\\d+) minutes? ago", (m) => (m[1] === "1" ? "לפני דקה" : `לפני ${m[1]} דקות`));
+  P("(\\d+) hours? ago", (m) => (m[1] === "1" ? "לפני שעה" : m[1] === "2" ? "לפני שעתיים" : `לפני ${m[1]} שעות`));
+  P("(\\d+) days? ago", (m) => (m[1] === "2" ? "לפני יומיים" : `לפני ${m[1]} ימים`));
+  P("(Data is current|Data may be delayed)\\. SEC filings were last checked (on )?(.+)\\.", (m, v) =>
+    `${m[1] === "Data is current" ? "הנתונים עדכניים." : "ייתכן שהנתונים מתעכבים."} דיווחי ה-SEC נבדקו לאחרונה ${m[2] ? "ב-" : ""}${v(m[3])}.`);
+  P("This is a saved copy of the data\\. SEC filings are as of {D}\\.", (m, v) => `זהו עותק שמור של הנתונים. דיווחי ה-SEC נכונים ל-${v(m[1])}.`);
+  P("Checked (.+)", (m, v) => `נבדק ${v(m[2] || m[1])}`);
   P("checked (.+)", (m, v) => `נבדק ${v(m[1])}`);
   P("Saved copy · prices as of ((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \\d{1,2}), (\\d{1,2}:\\d\\d [AP]M) ET", (m, v) => `עותק שמור · מחירים מ-${v(m[1])}, ${v(m[2])} שעון ניו יורק`);
   P("(Real-time|Delayed up to 5 min) · (\\d{1,2}:\\d\\d [AP]M) ET", (m, v) => `${v(m[1])} · ${v(m[2])} שעון ניו יורק`);
@@ -945,6 +964,15 @@
   P("13F reported equity holdings · ([\\d,]+) securities", (m, v) => `מניות שדווחו בדוח 13F · ${v(m[1])} ניירות ערך`);
   P("Holdings as of {D} · last filed {D}", (m, v) => `אחזקות נכון ל-${v(m[1])} · דווח לאחרונה ב-${v(m[2])}`);
   P("since {Q}", (m, v) => `מאז ${v(m[1])}`);
+  P("(Up|Down) {N} \\({N}\\) (over the past year|over the past three years|over the past five years|since {Q})\\.", (m, v) => {
+    const span = { "over the past year": "בשנה האחרונה", "over the past three years": "בשלוש השנים האחרונות", "over the past five years": "בחמש השנים האחרונות" }[m[4]] || `מאז ${v(m[5])}`;
+    return `${m[1] === "Up" ? "עלייה של" : "ירידה של"} ${v(m[2])} (${v(m[3])}) ${span}.`;
+  });
+  P("Holdings of U\\.S\\.-listed stocks reported on Form 13F, across ([\\d,]+) securities\\.", (m, v) => `אחזקות במניות אמריקאיות שדווחו בטופס 13F, ב-${v(m[1])} ניירות ערך.`);
+  P("Holdings as of {D}, as last filed on {D}\\.", (m, v) => `אחזקות נכון ל-${v(m[1])}, לפי הדיווח האחרון מ-${v(m[2])}.`);
+  P("Top (\\d+) companies", (m) => `${m[1]} החברות הגדולות`);
+  P("The share of the portfolio held in the (\\d+) largest company positions\\.", (m) => `החלק של התיק שמוחזק ב-${m[1]} האחזקות הגדולות בחברות.`);
+  P("The typical share of a top‑(\\d+) company that (.+) owns\\.", (m, v) => `החלק הטיפוסי ש${v(m[2])} מחזיקה בחברה מ-${m[1]} הגדולות.`);
   P("Top (\\d+), last quarter:", (m) => `${m[1]} הגדולות, ברבעון האחרון:`);
   P("Top (\\d+) at today’s prices:", (m) => `${m[1]} הגדולות לפי המחירים של היום:`);
   P("Estimate: the top (\\d+) holdings \\({N} of the 13F\\) at today’s prices, the other positions at their {D} value\\.", (m, v) => `הערכה: ${m[1]} האחזקות הגדולות (${v(m[2])} מה-13F) לפי המחירים של היום, ושאר האחזקות לפי השווי ב-${v(m[3])}.`);
@@ -973,6 +1001,7 @@
   P("top (\\d+)", (m) => `${m[1]} הגדולות`);
   P("Show top (\\d+)", (m) => `הצגת ${m[1]} הראשונות`);
   P("Show (\\d+) more", (m) => `עוד ${m[1]}`);
+  P("Show (\\d+) more filings", (m) => `עוד ${m[1]} דיווחים`);
   P("Notifications, (\\d+) new", (m) => `התראות, ${m[1]} חדשות`);
   P("([\\d,]+) securities", (m, v) => `${v(m[1])} ניירות ערך`);
   P("{N} shares", (m, v) => `${v(m[1])} מניות`);
@@ -994,7 +1023,7 @@
     "פיצולי מניות ושינויי CUSIP מזוהים מהדוחות ומתוקנים, כך שאפשר להשוות מספרי מניות לאורך זמן. קרנות וקרנות סל מזוהות בעזרת OpenFIGI ולא נכללות.");
   P("Fundamentals come from the XBRL data companies file with their 10-Q and 10-K\\. Schedule 13G stakes come from the managers’ ownership filings, which arrive between 13F reports\\.", () =>
     "הדוחות הכספיים נלקחים מהנתונים שהחברות מגישות עם הדוחות הרבעוניים והשנתיים (10-Q ו-10-K). דיווחי האחזקה (13G) מגיעים מהדיווחים של המנהלות, בין דוחות ה-13F.");
-  P("The hosted version re-reads EDGAR every 5 minutes and refreshes this page when a new 13F, 13G, 10-Q or 10-K appears\\. 13F reports lag the quarter by up to 45 days and cover US-listed long positions only\\. Not investment advice\\.", () =>
+  P("The hosted version re-reads EDGAR every 5 minutes and refreshes this page when a new 13F, 13G, 10-Q or 10-K appears\\. 13F reports lag the quarter by up to 45 days and cover U(?:\\.S\\.|S)-listed long positions only\\. Not investment advice\\.", () =>
     "האתר בודק את מאגר ה-SEC כל 5 דקות ומתעדכן כשמגיע דוח חדש (13F, 13G, 10-Q או 10-K). דוח 13F מגיע עד 45 יום אחרי סוף הרבעון, וכולל רק מניות שנסחרות בארה״ב. זו לא המלצה להשקעה.");
   P("Trintel is an independent project, not affiliated with BlackRock, Vanguard or State Street\\.", () =>
     "Trintel הוא פרויקט עצמאי, בלי קשר לבלקרוק, לוואנגארד או לסטייט סטריט.");
@@ -1012,7 +1041,7 @@
   P("as of {D} ·", (m, v) => `נכון ל-${v(m[1])} ·`);
   P("{N} of AUM", (m, v) => `${v(m[1])} מכלל הנכסים המנוהלים`);
   P("(BlackRock|State Street) earnings release \\(8-K\\)", (m) => `דוח התוצאות הרבעוני של ${{ BlackRock: "בלקרוק", "State Street": "סטייט סטריט" }[m[1]]} (8-K)`);
-  P("The 13F above covers only US-listed stocks: {N} of it\\. Bonds, non-US stocks, cash and private funds are not in a 13F\\.", (m, v) =>
+  P("The 13F above covers only U(?:\\.S\\.|S)-listed stocks: {N} of it\\. Bonds, non-U(?:\\.S\\.|S) stocks, cash and private funds are not in a 13F\\.", (m, v) =>
     `דוח ה-13F שלמעלה כולל רק מניות שנסחרות בארה״ב: ${v(m[1])} מהסכום הזה. אג״ח, מניות מחוץ לארה״ב, מזומן וקרנות פרטיות לא נכללים ב-13F.`);
   P("{T} portfolio as of {D}", (m, v) => `התיק של ${m[1]} נכון ל-${v(m[2])}`);
   P("{X} · {N} net assets", (m, v) => `${v(m[1])} · נכסים ${v(m[2])}`);
@@ -1131,7 +1160,7 @@
   P("(\\d+)-year return", (m) => (m[1] === "1" ? "תשואה בשנה" : `תשואה ב-${m[1]} שנים`));
   P("{X} ([↑↓])", (m, v) => { const t = { ROE: "תשואה על ההון" }[m[1]] || v(m[1]); return t.startsWith("\u2068") ? null : `${t} ${m[2]}`; });
   P("Fund size and holdings: (.+)", () => null);
-  P("U\\.S\\. Treasury Bonds ([\\d.]+)% due (\\d{4}-\\d\\d-\\d\\d)", (m) => `אג״ח ממשלת ארה״ב, ריבית ${iso(m[1] + "%")}, פירעון ${iso(m[2].split("-").reverse().map(Number).join("."))}`);
+  P("U(?:\\.S\\.|S) Treasury Bonds ([\\d.]+)% due (\\d{4}-\\d\\d-\\d\\d)", (m) => `אג״ח ממשלת ארה״ב, ריבית ${iso(m[1] + "%")}, פירעון ${iso(m[2].split("-").reverse().map(Number).join("."))}`);
 
   // watchlist
   P("Since 13F is the price change from the quarter-end price in the latest 13F \\({D}\\)\\. Each company page has a 🔔 Alerts button for its phone channel\\.", (m, v) =>
@@ -1218,7 +1247,7 @@
     return `חלק בחברה = המניות שהוחזקו בסוף ${v(m[1])} ÷ מספר המניות האחרון שהחברה דיווחה. השינוי ברבעון ובשנה הוא השינוי במספר המניות ${who}. שווי השוק ומכפיל הרווח לפי המחיר עכשיו ומספר המניות והרווח האחרונים שדווחו. השורה הראשונה מודגשת להשוואה.`;
   });
   P("of the portfolio, against {N} a quarter earlier\\.", (m, v) => `מהתיק, מול ${v(m[1])} רבעון קודם.`);
-  P(", against a median of {N} for the (\\d+) largest US banks;", (m, v) => `, מול חציון של ${v(m[1])} ב-${m[2]} הבנקים הגדולים בארה״ב;`);
+  P(", against a median of {N} for the (\\d+) largest U(?:\\.S\\.|S) banks;", (m, v) => `, מול חציון של ${v(m[1])} ב-${m[2]} הבנקים הגדולים בארה״ב;`);
   P("last quarter (they|it) (bought|sold) {N} of it\\.", (m, v) => `ברבעון האחרון ${m[1] === "they" ? "הן" : "היא"} ${m[2] === "bought" ? (m[1] === "they" ? "קנו" : "קנתה") : (m[1] === "they" ? "מכרו" : "מכרה")} ממנה ב-${v(m[3])}.`);
   P("{Q} 13F", (m, v) => `דוח 13F של ${v(m[1])}`);
   P("net buying by sector, top (\\d+)", (m) => `קניות פחות מכירות לפי ענף, ${m[1]} הגדולות`);
