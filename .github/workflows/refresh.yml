@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: read     # deploy-pages.sh looks up this run's Pages artifact
   pages: write
   id-token: write
 
@@ -27,6 +28,7 @@ jobs:
     timeout-minutes: 75
     outputs:
       checked_at: ${{ steps.stamp.outputs.checked_at }}
+      deploy: ${{ steps.need.outputs.deploy }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -85,7 +87,21 @@ jobs:
       - name: Stamp of this build
         id: stamp
         run: echo "checked_at=$(jq -r .checkedAt web/data/status.json)" >> "$GITHUB_OUTPUT"
+      - name: Decide whether to deploy
+        # Pages stops serving new versions when it is sent one every 5 minutes around the clock (the
+        # deployments report success while the site stays on an old copy). Deploy only when the
+        # filings changed, after new code, or when the live copy is getting old: every 10 minutes
+        # while the U.S. market is open (prices move), every 30 minutes otherwise.
+        id: need
+        env:
+          SITE: ${{ vars.SITE_URL || 'https://ngean0807.github.io/mr-fink-Public./' }}
+        run: |
+          live=$(curl -fsS --max-time 15 "${SITE}data/status.json?v=${GITHUB_RUN_ID}" || echo '{}')
+          deploy=$(LIVE="$live" EVENT="${{ github.event_name }}" python -m pipeline.deploy_gate web/data/status.json)
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "Deploy: $deploy"
       - uses: actions/upload-pages-artifact@v3
+        if: steps.need.outputs.deploy == 'true'
         with:
           path: web
 
@@ -94,6 +110,7 @@ jobs:
   # against the live site, retried once, and the run fails (visibly) if the site is still stale.
   deploy:
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -106,7 +123,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: .github/scripts
-      - id: deployment
+      # A build version unique to the run: Pages ignores a second deployment of the same version,
+      # and actions/deploy-pages always sends the commit SHA (see the script).
+      - name: Deploy
+        id: deployment
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .github/scripts/deploy-pages.sh 1
+      - name: Deploy with the standard action
+        id: fallback
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
         continue-on-error: true
       - name: Check the live site serves this build
@@ -115,9 +142,11 @@ jobs:
         run: .github/scripts/verify-live.sh 9   # a deployment that works is live within seconds
       - name: Deploy again
         id: deployment2
-        if: steps.deployment.outcome == 'failure' || steps.check1.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        if: steps.check1.outcome == 'failure'
         continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .github/scripts/deploy-pages.sh 2
       - name: Check again
-        if: steps.deployment.outcome == 'failure' || steps.check1.outcome == 'failure'
+        if: steps.check1.outcome == 'failure'
         run: .github/scripts/verify-live.sh

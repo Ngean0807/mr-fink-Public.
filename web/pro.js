@@ -484,8 +484,8 @@
         <tbody>${cats.map((c) => `<tr><td class="l">${esc(c)}</td>${ms.map((m) => { const x = d.summary[m].byCategory[c]; return `<td>${x ? `${pct(x[1], 0, false)} <small class="muted">of ${x[0]}</small>` : "—"}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div></section>
       <section class="section" aria-labelledby="vt-a"><div class="section-head"><div><h2 id="vt-a">Where they voted against management</h2><p class="note">Proposals where at least one of the three went against the board’s position, most agreement first</p></div></div>
         <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th class="l" scope="col">Proposal</th><th scope="col">Meeting</th>${ms.map((m) => `<th scope="col">${T.dot(m)}${T.MGR_NAME[m]}</th>`).join("")}</tr></thead>
-        <tbody>${d.contested.slice(0, 80).map((it) => `<tr><td class="l">${coLink(it.t, it.n)}</td><td class="l wrapc">${esc(it.d)}<br><small class="muted">${it.s === "Shareholder" ? "Shareholder proposal" : "Company proposal"}${it.c ? " · " + esc(it.c) : ""}</small></td><td>${dateL(it.date)}</td>${ms.map((m) => `<td>${voteTag(it.v[m], it)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-        <p class="foot">Management backs its own proposals and opposes shareholders’; a vote is against management when it goes the other way (a withheld vote on a director counts as against). Source: the funds’ Form N-PX on SEC EDGAR. Each company page lists all of its votes.</p></section>
+        <tbody>${d.contested.slice(0, 80).map((it) => `<tr><td class="l">${coLink(it.t, it.n)}</td><td class="l wrapc"><span translate="no" lang="en" dir="ltr">${esc(it.d)}</span><br><small class="muted">${it.s === "Shareholder" ? "Shareholder proposal" : "Company proposal"}${it.c ? " · " + esc(it.c) : ""}</small></td><td>${dateL(it.date)}</td>${ms.map((m) => `<td>${voteTag(it.v[m], it)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+        <p class="foot">Management backs its own proposals and opposes shareholders’; a vote is against management when it goes the other way (a withheld vote on a director counts as against). Source: the funds’ Form N-PX on SEC EDGAR; proposals are quoted as filed. Each company page lists all of its votes.</p></section>
     </div>`;
   }
   T.page("votes", { match: (h) => h === "votes", render: votesPage });
@@ -493,6 +493,10 @@
   const coVotes = {};
   T.company((s) => {
     const t = s.ticker;
+    // The vote index lists the tickers that have a file, so other companies make no request.
+    const idx = data("votes", ["company"]);
+    if (idx === undefined) return "";
+    if (idx && Array.isArray(idx.tickers) && !idx.tickers.includes(t)) return "";
     if (!(t in coVotes)) {
       coVotes[t] = undefined;
       fetch(`data/votes/${encodeURIComponent(t)}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((v) => { coVotes[t] = v; if (v) T.rerender(["company"]); });
@@ -505,9 +509,9 @@
     const items = v.items.filter((it) => it.date === latest);
     return `<section class="section" aria-labelledby="co-vt">
       <div class="section-head"><h2 id="co-vt">How the Big Three voted</h2><a class="note" href="#votes">All proxy votes</a></div>
-      <p class="foot">Shareholder meeting of ${dateL(latest)}, through each manager’s flagship S&amp;P 500 fund (Form N-PX).</p>
+      <p class="foot">Shareholder meeting of ${dateL(latest)}, through each manager’s flagship S&amp;P 500 fund (Form N-PX). Proposals are quoted as filed.</p>
       <div class="table-scroll flat"><table class="own-table"><thead><tr><th class="l" scope="col">Proposal</th>${ms.map((m) => `<th scope="col">${T.dot(m)}${T.MGR_NAME[m]}</th>`).join("")}</tr></thead>
-      <tbody>${items.map((it) => `<tr><td class="l wrapc">${esc(it.d)}${it.s === "Shareholder" ? ' <small class="muted">(shareholder proposal)</small>' : ""}</td>${ms.map((m) => `<td>${voteTag(it.v[m], it)}${it.k && it.k[m] ? ` <small class="muted">×${it.k[m]}</small>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      <tbody>${items.map((it) => `<tr><td class="l wrapc"><span translate="no" lang="en" dir="ltr">${esc(it.d)}</span>${it.s === "Shareholder" ? ' <small class="muted">(shareholder proposal)</small>' : ""}</td>${ms.map((m) => `<td>${voteTag(it.v[m], it)}${it.k && it.k[m] ? ` <small class="muted">×${it.k[m]}</small>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     </section>`;
   });
 

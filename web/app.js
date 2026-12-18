@@ -41,6 +41,7 @@
   const SCALE = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
   function compact(v) {
     if (v == null || !isFinite(v)) return "—";
+    if (v === 0) return "0";  // "$0", never "$0.00"
     const sign = v < 0 ? "−" : "";  // a true minus sign, as in print
     let a = Math.abs(v);
     if (a < 1000) return sign + (a >= 100 ? a.toFixed(0) : a >= 10 ? a.toFixed(1) : a.toFixed(2));
@@ -66,10 +67,14 @@
     const v = x * 100;
     const a = Math.abs(v);
     const s = a >= 1000 ? Math.round(v).toLocaleString("en-US") : v.toFixed(a >= 100 ? 0 : digits);
+    // A value that rounds to zero carries no sign ("0.0%", never "−0.0%").
+    if (!/[1-9]/.test(s)) return s.replace(/^-/, "") + "%";
     return (signed && v > 0 ? "+" : "") + s.replace(/^-/, "−") + "%";
   }
   const mult = (x) => (x == null || !isFinite(x) ? "—" : x.toFixed(x >= 100 ? 0 : 1) + "×");
-  const price = (x) => (x == null ? "—" : "$" + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  // Negative amounts take a true minus before the dollar sign: "−$0.55", never "$-0.55".
+  const dollars = (x, d = 2) => (x == null || !isFinite(x) ? "—" : (x < 0 && Math.abs(x).toFixed(d) !== (0).toFixed(d) ? "−$" : "$") + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const price = (x) => dollars(x);
   const trim = (t) => t.replace(/\.0+(?=[A-Z]?$)/, "").replace(/(\.\d*?[1-9])0+(?=[A-Z]?$)/, "$1");
   const axisUsd = (v) => (v === 0 ? "$0" : (v < 0 ? "−$" : "$") + trim(compact(Math.abs(v))));
   // Room for a y-axis label; in Hebrew "$20T" is written "$20 טריליון", which needs more.
@@ -107,6 +112,10 @@
         .replace(/\bInc\b\.?/g, "Inc.").replace(/\bCorp\b\.?/g, "Corp.").replace(/\bCo\b\.?/g, "Co.")
         .replace(/\bKla\b/, "KLA").replace(/\bJpmorgan\b/, "JPMorgan").replace(/\bRtx\b/, "RTX");
     }
+    // Title case from an all-caps source ("BANK OF AMERICA", or Python's str.title()) keeps
+    // short words lower-case and never capitalizes after an apostrophe ("Campbell's").
+    s = s.replace(/(?<=\S)\s+(Of|And|The|In|For|At|To|De)\b(?=\s)/g, (m, w) => ` ${w.toLowerCase()}`)
+      .replace(/([a-z])'S\b/g, "$1's").replace(/^On Semiconductor\b/, "ON Semiconductor").replace(/\bAt&T\b/, "AT&T");
     return NAME_FIX[s] || s;
   }
   const ARROW_UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>';
@@ -409,14 +418,14 @@
     if (s && changed.has(s.ticker) && state.coMode === "price" && ["1D", "5D"].includes(state.pxRange) && Date.now() - lastChartDraw > 15000) drawCoChart(s);
   }
   // Intraday series live in quotes.json, fetched the first time a 1D or 5D chart needs them.
-  let intradayLoad = null;
+  let intradayLoad = null, intradayLoaded = false;
   function loadIntraday() {
     if (!intradayLoad) {
       intradayLoad = fetch("data/quotes.json", { cache: "no-store" }).then((r) => r.json()).then((data) => {
         for (const [t, q] of Object.entries(data.quotes || {})) {
           if (q.intraday) (Q[t] || (Q[t] = {})).intraday = Q[t] && Q[t].intraday && Q[t].intraday.length > q.intraday.length ? Q[t].intraday : q.intraday;
         }
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => { intradayLoaded = true; });
     }
     return intradayLoad;
   }
@@ -722,12 +731,12 @@
     const live = HOSTED && status;
     const checked = (status && status.checkedAt) || D.meta.generatedAt;
     const age = (Date.now() - d0(checked).getTime()) / 60000;
-    box.classList.toggle("on", !!live && age < 45);
-    box.classList.toggle("stale", !!live && age >= 45);
+    box.classList.toggle("on", !!live && age < 60);
+    box.classList.toggle("stale", !!live && age >= 60);
     const when = ago(checked);
     const at = /\d{4}$/.test(when) ? `on ${when}` : when;
     $("live-text").textContent = live
-      ? `${age < 45 ? "Data is current." : "Data may be delayed."} SEC filings were last checked ${at}.`
+      ? `${age < 60 ? "Data is current." : "Data may be delayed."} SEC filings were last checked ${at}.`
       : `This is a saved copy of the data. SEC filings are as of ${dateL(checked.slice(0, 10))}.`;
     box.title = live ? "EDGAR is re-read on a schedule; the page updates itself when a manager or company files." : "A saved copy of the data. The hosted version updates itself from EDGAR.";
     document.querySelectorAll("[data-checked]").forEach((n) => { n.textContent = `Checked ${ago(checked)}`; });
@@ -812,7 +821,13 @@
   // ---------- rail cards ----------
   function feedTitle(e) {
     if (e.kind === "13f") return [`${MGR_NAME[e.manager]} ${e.form.startsWith("13F-NT") ? "notice: reported by affiliates" : "holdings for " + qlabel(e.period)}`, e.entity];
-    if (e.kind === "13g") return [`${MGR_NAME[e.manager]} owns ${pct(e.percent, 2, false)} of ${e.tickers[0]}`, `${e.entity} · ${e.form.includes("13D") ? "13D, active stake" : "as of " + dateL(e.eventDate)}`];
+    if (e.kind === "13g") {
+      // Vanguard files some 13Gs per adviser (Vanguard Capital Management): that is one part of the firm, not its whole stake.
+      const parent = !e.entity || /^(blackrock,? inc|the vanguard group|vanguard group|state street corp)/i.test(e.entity);
+      const who = parent ? MGR_NAME[e.manager] : niceName(e.entity);
+      const when = e.form.includes("13D") ? "13D, active stake" : "as of " + dateL(e.eventDate);
+      return [`${who} owns ${pct(e.percent, 2, false)} of ${e.tickers[0]}`, parent ? when : `One ${MGR_NAME[e.manager]} adviser, not the whole firm · ${when}`];
+    }
     if (e.kind === "8k") return [`${e.tickers.join(" / ")}: ${(e.labels || []).join(", ") || "current report"}`, e.pr ? e.pr.title : `${niceName(e.entity)} · ${e.form}`, !!e.pr];
     if (e.kind === "nport") return [`${e.fund} portfolio as of ${dateL(e.period)}`, `${e.entity}${e.netAssets ? " · " + usd(e.netAssets) + " net assets" : ""}`];
     return [`${e.tickers.join(" / ")} ${e.form.startsWith("10-K") ? "annual report" : "quarterly report"}`, `${niceName(e.entity)} · period ended ${dateL(e.period)}`];
@@ -1380,7 +1395,7 @@
     const s = BT.summary, c = BT.cohorts;
     const g = s.growth3;
     const last = (k) => (g[k] && g[k].length ? g[k][g[k].length - 1] : null);
-    const money = (x) => (x == null ? "—" : "$" + x.toFixed(2));
+    const money = (x) => dollars(x);
     const pc1 = (x) => (x == null ? "—" : (x >= 0 ? "+" : "") + (x * 100).toFixed(1) + "%");
     const first = c[0], end = c[g.screen.length - 1];
     const rows = [
@@ -1652,7 +1667,7 @@
                 <thead><tr><th class="l" scope="col">Trailing 12 months</th><th scope="col">${dateL(f.asOf)}</th><th scope="col">Y/Y change</th></tr></thead>
                 <tbody>
                   <tr><td class="l">Revenue</td><td>${usd(f.revenueTTM)}</td><td>${pill(f.revenueGrowth, { sm: true })}</td></tr>
-                  <tr><td class="l">Diluted EPS</td><td>${f.epsTTM == null ? "—" : "$" + f.epsTTM.toFixed(2)}</td><td>${f.epsGrowth == null ? '<span class="na">n.m.</span>' : pill(f.epsGrowth, { sm: true })}</td></tr>
+                  <tr><td class="l">Diluted EPS</td><td>${dollars(f.epsTTM)}</td><td>${f.epsGrowth == null ? '<span class="na">n.m.</span>' : pill(f.epsGrowth, { sm: true })}</td></tr>
                   ${fin ? "" : `<tr><td class="l">Free cash flow</td><td>${usd(f.fcfTTM)}</td><td class="muted">${f.fcfMargin == null ? "" : pct(f.fcfMargin, 1, false) + " margin"}</td></tr>`}
                   ${fin ? "" : `<tr><td class="l">Gross margin</td><td>${pct(f.grossMargin, 1, false)}</td><td></td></tr><tr><td class="l">Operating margin</td><td>${pct(f.operatingMargin, 1, false)}</td><td></td></tr>`}
                   <tr><td class="l">Return on equity</td><td>${pct(f.roe, 1, false)}</td><td></td></tr>
@@ -1723,7 +1738,7 @@
     if (!ins) return "";
     const net = ins.bought - ins.sold;
     const rows = ins.trades.map((t) => `<tr>
-        <td class="l">${dateL(t.date)}</td><td class="l"><b>${esc(t.name)}</b><small class="muted"> ${esc(t.role)}</small></td>
+        <td class="l">${dateL(t.date)}</td><td class="l"><b translate="no">${esc(niceName(t.name))}</b><small class="muted"> ${esc(t.role)}</small></td>
         <td><span class="act ${t.code === "P" ? "new" : "out"}">${t.code === "P" ? "Bought" : "Sold"}</span>${t.plan ? ' <small class="muted" title="Pre-arranged trading plan (Rule 10b5-1)">plan</small>' : ""}</td>
         <td>${num(t.shares)}</td><td>${price(t.price)}</td><td><b>${usd(t.value)}</b></td><td><a href="${t.url}" target="_blank" rel="noopener">Form 4</a></td></tr>`).join("");
     return `<section class="section" aria-labelledby="ins-h">
@@ -1731,7 +1746,7 @@
       <div class="ins-sum">
         <span>Bought <b class="txt-up">${ins.bought ? usd(ins.bought) : "none"}</b> <small class="muted">${ins.buys} trade${ins.buys === 1 ? "" : "s"}, ${ins.buyers} insider${ins.buyers === 1 ? "" : "s"}</small></span>
         <span>Sold <b class="txt-down">${ins.sold ? usd(ins.sold) : "none"}</b> <small class="muted">${ins.sells} trade${ins.sells === 1 ? "" : "s"}</small></span>
-        <span>Net <b class="${net >= 0 ? "txt-up" : "txt-down"}">${usdS(net)}</b></span>
+        <span>Net <b class="${net > 0 ? "txt-up" : net < 0 ? "txt-down" : ""}">${net ? usdS(net) : "none"}</b></span>
       </div>
       ${rows ? `<div class="table-scroll flat"><table class="own-table"><thead><tr><th class="l" scope="col">Date</th><th class="l" scope="col">Insider</th><th scope="col">Trade</th><th scope="col">Shares</th><th scope="col">Price</th><th scope="col">Value</th><th scope="col"><span class="sr">Filing</span></th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<p class="foot">No open-market purchases or sales by officers, directors or 10% owners in the last ${ins.days} days.</p>`}
@@ -1773,11 +1788,19 @@
     const r = state.pxRange;
     if (r === "1D" || r === "5D") {
       let pts = (q.intraday || []).slice();
+      let base = r === "1D" ? q.prevClose : pts.length ? pts[0][1] : null;
       if (r === "1D" && pts.length) {
         const lastDay = dayNY(pts[pts.length - 1][0]);
-        pts = pts.filter(([ts]) => dayNY(ts) === lastDay);
+        const today = pts.filter(([ts]) => dayNY(ts) === lastDay);
+        // One live tick on a new day (before the open, or before quotes.json catches up) is not a
+        // chart: show the last full session instead, as quote apps do before the open.
+        if (today.length < 2 && today.length < pts.length) {
+          const prevDay = dayNY(pts[pts.length - today.length - 1][0]);
+          pts = pts.filter(([ts]) => dayNY(ts) === prevDay);
+          base = pts[0][1];
+        } else pts = today;
       }
-      return { pts: pts.map(([ts, p]) => [ts * 1000, p]), base: r === "1D" ? q.prevClose : pts.length ? pts[0][1] : null, intraday: true };
+      return { pts: pts.map(([ts, p]) => [ts * 1000, p]), base, intraday: true };
     }
     const h = histOf(t);
     if (!h) return { pts: [], base: null };
@@ -1811,7 +1834,8 @@
     const per = D.meta.periods;
     if (state.coMode === "price") {
       const intradayRange = ["1D", "5D"].includes(state.pxRange);
-      const hasDay = () => Q[s.ticker] && Q[s.ticker].intraday && Q[s.ticker].intraday.length;
+      // A live trade can add a point before quotes.json lands; one point is not a chart, so load the day first.
+      const hasDay = () => Q[s.ticker] && Q[s.ticker].intraday && Q[s.ticker].intraday.length && (intradayLoaded || pricePoints(s.ticker).pts.length >= 2);
       if (intradayRange && !hasDay()) {
         if (s.lite) { host.innerHTML = '<p class="empty-state">Intraday prices for this company are not available yet. Choose 1M or longer.</p>'; return; }
         host.innerHTML = '<p class="empty-state">Loading today’s prices…</p>';
