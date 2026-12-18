@@ -393,6 +393,7 @@
     const lines = digestLines(issue, he);
     const sec = (id, title, body) => (body ? `<section class="section" aria-labelledby="dg-${id}"><div class="section-head"><h2 id="dg-${id}">${title}</h2></div>${body}</section>` : "");
     const list = (rows) => (rows.length ? `<div class="list wrap">${rows.join("")}</div>` : "");
+    const co = (t, alt) => (t && T.secByTicker(t) ? `#t-${slugOf(t)}` : alt);  // only link companies the site has a page for
     const item = (href, badge, title, sub, ext) => `<a href="${esc(href)}"${ext ? ' target="_blank" rel="noopener"' : ""}><span class="badge frep">${esc(badge)}</span><span class="nm"><b>${title}</b><small>${sub}</small></span><span></span></a>`;
     app.innerHTML = `<div class="main">
       <div class="hero"><h1>Weekly digest</h1>
@@ -403,11 +404,11 @@
         ${lines.length ? `<ul>${lines.map((l) => `<li translate="no">${esc(l)}</li>`).join("")}</ul>` : '<p class="foot">A quiet week so far.</p>'}
       </section>
       <div class="dg-get">${T.pushUrl ? `<span>Get it every Friday as a push notification: turn on <b>Weekly digest</b> under the bell.</span>` : ""}${tgInfo ? `<a class="btn" href="https://t.me/${typeof tgInfo === "string" ? esc(tgInfo) : ""}" target="_blank" rel="noopener">Get it on Telegram</a>` : ""}</div>
-      ${sec("st", "Big Three stake filings (13G/13D)", list(issue.stakes.map((e) => item(`#t-${slugOf((e.tickers || [])[0] || "")}`, "13G", `${esc(T.MGR_NAME[e.manager] || "")}: ${pct(e.percent, 2, false)} of ${esc((e.tickers || [])[0] || "")}`, `${esc(e.entity)} · ${dateL(e.filed)}`))))}
-      ${sec("sp", "SPDR funds this week", issue.spdrFlow == null ? "" : `<p class="foot">Net money in or out: <b>${usdS(issue.spdrFlow)}</b></p>${list([...issue.spdrBuys, ...issue.spdrSells].map(([t, u, m]) => item(`#t-${slugOf(t)}`, u >= 0 ? "Buy" : "Sell", `${esc(t)}: ${usdS(u)}`, Math.abs(m) >= Math.abs(u) * 0.5 ? "Mostly a change in the funds’ mix" : "Mostly money flows")))}`)}
-      ${sec("ac", "Activists", list(issue.d13.map((x) => item(x.t ? `#t-${slugOf(x.t)}` : "#gurus", x.amend ? "13D/A" : "13D", `${esc(x.g)} · ${esc(x.t || T.niceName(x.n))}`, `${x.amend ? "Amended its stake" : "New 5%+ stake"} · ${dateL(x.filed)}`))))}
+      ${sec("st", "Big Three stake filings (13G/13D)", list(issue.stakes.map((e) => item(co((e.tickers || [])[0], `#${e.manager}`), "13G", `${esc(T.MGR_NAME[e.manager] || "")}: ${pct(e.percent, 2, false)} of ${esc((e.tickers || [])[0] || "")}`, `${esc(e.entity)} · ${dateL(e.filed)}`))))}
+      ${sec("sp", "SPDR funds this week", issue.spdrFlow == null ? "" : `<p class="foot">Net money in or out: <b>${usdS(issue.spdrFlow)}</b></p>${list([...issue.spdrBuys, ...issue.spdrSells].map(([t, u, m]) => item(co(t, "#etfs"), u >= 0 ? "Buy" : "Sell", `${esc(t)}: ${usdS(u)}`, Math.abs(m) >= Math.abs(u) * 0.5 ? "Mostly a change in the funds’ mix" : "Mostly money flows")))}`)}
+      ${sec("ac", "Activists", list(issue.d13.map((x) => item(co(x.t, "#gurus"), x.amend ? "13D/A" : "13D", `${esc(x.g)} · ${esc(x.t || T.niceName(x.n))}`, `${x.amend ? "Amended its stake" : "New 5%+ stake"} · ${dateL(x.filed)}`))))}
       ${sec("gf", "Famous investors’ 13F filings", list(issue.g13f.map((x) => item("#gurus", "13F", esc(x.g), `${T.qlabel(x.period)}${x.buy && x.buy.t ? ` · biggest buy ${esc(x.buy.t)} (${usdS(x.buy.f)})` : ""}`))))}
-      ${sec("sg", "New signals", list(issue.newSignals.map((x) => item(`#t-${slugOf(x.t)}`, "Signal", esc(x.t), `${esc((SIG[x.kind] || [x.kind])[0])} · ${esc(T.niceName(x.n))}`))))}
+      ${sec("sg", "New signals", list(issue.newSignals.map((x) => item(co(x.t, "#signals"), "Signal", esc(x.t), `${esc((SIG[x.kind] || [x.kind])[0])} · ${esc(T.niceName(x.n))}`))))}
       ${sec("bs", "Best signals so far", list(issue.best.map((x) => item("#signals", "Signal", `${esc(x.t)}: ${signed(x.r)}`, `${esc((SIG[x.kind] || [x.kind])[0])} · since ${dateL(x.date)} · S&amp;P 500 ${signed(x.rs).replace(/<[^>]+>/g, "")}`))))}
       ${sec("rp", "Key company reports (8-K)", list(issue.reports.map((e) => { const [a, b] = T.feedTitle(e); return item(e.url, "8-K", esc(a), esc(b || ""), true); })))}
     </div>`;
