@@ -1076,8 +1076,14 @@ svg.lu { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: roun
 .suggest .ask-row .nm b { display: block; font-weight: 600; }
 .suggest .ask-row > .muted { display: none; }  /* the row already says "Ask" */
 
-/* ---------- audit: nothing may be wider than a phone screen ---------- */
-.ranges { flex-wrap: wrap; }
+/* ---------- audit: nothing may be wider than a phone screen (checked from 320px) ---------- */
+.panel, .chart-block { grid-template-columns: minmax(0, 1fr); }  /* grid items may shrink below their content */
+.rangebar > * { min-width: 0; }
+.ranges, .rangebar .toggles { flex-wrap: wrap; }
+.rangebar .ranges, .rangebar .toggles { border-radius: 18px; }  /* still neat when the buttons wrap to two rows */
+.fin-table th, .fin-table td { white-space: normal; }
+.eyebrow > span { min-width: 0; overflow-wrap: anywhere; }
+.ask-form textarea { min-width: 0; width: 100%; }
 .chart-block .chart svg { max-width: 100%; height: auto; }
 @media (max-width: 480px) { .range { padding: 6px 10px; } }
 .ask-ex .chip { max-width: 100%; white-space: normal; }

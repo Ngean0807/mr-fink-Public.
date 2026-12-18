@@ -758,6 +758,20 @@
   function setupSearch() {
     const q = $("q"), box = $("suggest");
     let sel = -1;
+    // The longest placeholder that fits the box, so narrow phones never show a cut-off hint.
+    const PH = ["Search a stock, or ask a question", "Search or ask", "Search"];
+    const fitPh = () => {
+      const w = q.clientWidth; if (!w) return;
+      const cs = getComputedStyle(q), ctx = (fitPh.c ||= document.createElement("canvas").getContext("2d"));
+      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const room = w - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
+      const he = window.MRFINK_LANG === "he" && window.MRFINK_I18N;
+      const shown = (x) => (he && window.MRFINK_I18N.dict[x]) || x;
+      const ph = PH.find((x) => ctx.measureText(shown(x)).width <= room) || PH[PH.length - 1];
+      if (q.dataset.ph !== ph) { q.dataset.ph = ph; q.setAttribute("placeholder", ph); }
+    };
+    fitPh(); addEventListener("resize", fitPh);
+    if (document.fonts) document.fonts.ready.then(fitPh);
     function results() {
       const t = q.value.trim().toLowerCase();
       const norm = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
