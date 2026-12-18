@@ -758,6 +758,20 @@
   function setupSearch() {
     const q = $("q"), box = $("suggest");
     let sel = -1;
+    // The longest placeholder that fits the box, so narrow phones never show a cut-off hint.
+    const PH = ["Search a stock, or ask a question", "Search or ask", "Search"];
+    const fitPh = () => {
+      const w = q.clientWidth; if (!w) return;
+      const cs = getComputedStyle(q), ctx = (fitPh.c ||= document.createElement("canvas").getContext("2d"));
+      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const room = w - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
+      const he = window.MRFINK_LANG === "he" && window.MRFINK_I18N;
+      const shown = (x) => (he && window.MRFINK_I18N.dict[x]) || x;
+      const ph = PH.find((x) => ctx.measureText(shown(x)).width <= room) || PH[PH.length - 1];
+      if (q.dataset.ph !== ph) { q.dataset.ph = ph; q.setAttribute("placeholder", ph); }
+    };
+    fitPh(); addEventListener("resize", fitPh);
+    if (document.fonts) document.fonts.ready.then(fitPh);
     function results() {
       const t = q.value.trim().toLowerCase();
       const norm = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1759,7 +1773,7 @@
     const rows = ins.trades.map((t) => `<tr>
         <td class="l">${dateL(t.date)}</td><td class="l"><b translate="no">${esc(niceName(t.name))}</b><small class="muted"> ${esc(t.role)}</small></td>
         <td><span class="act ${t.code === "P" ? "new" : "out"}">${t.code === "P" ? "Bought" : "Sold"}</span>${t.plan ? ' <small class="muted" title="Pre-arranged trading plan (Rule 10b5-1)">plan</small>' : ""}</td>
-        <td>${num(t.shares)}</td><td>${price(t.price)}</td><td><b>${usd(t.value)}</b></td><td><a href="${t.url}" target="_blank" rel="noopener">Form 4</a></td></tr>`).join("");
+        <td>${num(t.shares)}</td><td>${t.price > 0 ? price(t.price) : '<span class="muted" title="No price in the filing">—</span>'}</td><td>${t.value > 0 ? `<b>${usd(t.value)}</b>` : '<span class="muted">—</span>'}</td><td><a href="${t.url}" target="_blank" rel="noopener">Form 4</a></td></tr>`).join("");
     return `<section class="section" aria-labelledby="ins-h">
       <div class="section-head"><h2 id="ins-h">Insider trades</h2><span class="note">Form 4 · last ${ins.days} days</span></div>
       <div class="ins-sum">
@@ -1948,7 +1962,7 @@
     const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `mr-fink-${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `trintel-${name}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

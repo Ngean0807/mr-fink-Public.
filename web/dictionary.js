@@ -188,7 +188,7 @@
     </div>
   </div>`;
 
-  // Its own page (#dictionary), with a tab between ETFs and Watchlist and a chip on wide screens.
+  // Its own page (#dictionary): the Dictionary section in the top and bottom bars.
   const T = window.TRINTEL;
   if (!T) return;
   T.page("dictionary", {
@@ -204,6 +204,8 @@
           let hit = 0;
           d.querySelectorAll(".dict-item").forEach((it) => { const ok = !s || it.dataset.k.includes(s); it.hidden = !ok; hit += ok; });
           d.hidden = !hit;
+          const n = d.querySelector(".dict-n"), all = d.querySelectorAll(".dict-item").length;
+          n.textContent = s ? `${hit}/${all}` : String(all);  // while searching: matches out of the tier's total
           d.open = s ? hit > 0 : +d.dataset.tier <= 2;
           any = any || hit > 0;
         });

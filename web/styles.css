@@ -1071,4 +1071,20 @@ svg.lu { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: roun
 @media (max-width: 640px) { .chipbar-inner { padding-block: 8px; } .chipbar .sub { height: 32px; padding: 0 12px; font-size: 13.5px; } }
 .suggest .ask-row { border-top: 1px solid var(--line); }
 .suggest .ask-tk { display: inline-grid; place-items: center; min-width: 40px; height: 24px; background: var(--accent); color: #fff; font-weight: 700; }
-.suggest .ask-row b { font-weight: 600; }
+.suggest .ask-row { grid-template-columns: auto minmax(0, 1fr); }
+.suggest .ask-row .nm { white-space: normal; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; line-height: 1.35; }
+.suggest .ask-row .nm b { display: block; font-weight: 600; }
+.suggest .ask-row > .muted { display: none; }  /* the row already says "Ask" */
+
+/* ---------- audit: nothing may be wider than a phone screen (checked from 320px) ---------- */
+.panel, .chart-block { grid-template-columns: minmax(0, 1fr); }  /* grid items may shrink below their content */
+.rangebar > * { min-width: 0; }
+.ranges, .rangebar .toggles { flex-wrap: wrap; }
+.rangebar .ranges, .rangebar .toggles { border-radius: 18px; }  /* still neat when the buttons wrap to two rows */
+.fin-table th, .fin-table td { white-space: normal; }
+.eyebrow > span { min-width: 0; overflow-wrap: anywhere; }
+.ask-form textarea { min-width: 0; width: 100%; }
+.chart-block .chart svg { max-width: 100%; height: auto; }
+@media (max-width: 480px) { .range { padding: 6px 10px; } }
+.ask-ex .chip { max-width: 100%; white-space: normal; }
+.toggles.dg-weeks { flex-wrap: wrap; gap: 6px; }
