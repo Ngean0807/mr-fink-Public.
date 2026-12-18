@@ -41,7 +41,7 @@
   const SCALE = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
   function compact(v) {
     if (v == null || !isFinite(v)) return "—";
-    const sign = v < 0 ? "-" : "";
+    const sign = v < 0 ? "−" : "";  // a true minus sign, as in print
     let a = Math.abs(v);
     if (a < 1000) return sign + (a >= 100 ? a.toFixed(0) : a >= 10 ? a.toFixed(1) : a.toFixed(2));
     // Round to three significant figures first, so 999.6M becomes 1.00B rather than 1000M.
@@ -55,21 +55,23 @@
     }
     return sign + a.toFixed(0);
   }
-  const usd = (v) => (v == null || !isFinite(v) ? "—" : (v < 0 ? "-$" : "$") + compact(Math.abs(v)));
-  const usdS = (v) => (v == null || !isFinite(v) ? "—" : (v > 0 ? "+$" : v < 0 ? "-$" : "$") + compact(Math.abs(v)));
+  const usd = (v) => (v == null || !isFinite(v) ? "—" : (v < 0 ? "−$" : "$") + compact(Math.abs(v)));
+  const usdS = (v) => (v == null || !isFinite(v) ? "—" : (v > 0 ? "+$" : v < 0 ? "−$" : "$") + compact(Math.abs(v)));
   const num = (v) => compact(v);
+  // Headline figures spell out the unit: "$17.9 trillion" rather than "$17.9T".
+  const longUnits = (h) => String(h).replace(/(\$[\d.,]+)([TBM])(?![\w])/g, (m, a, u) => `${a}\u00a0${{ T: "trillion", B: "billion", M: "million" }[u]}`);
   const numS = (v) => (v == null ? "—" : (v > 0 ? "+" : "") + compact(v));
   function pct(x, digits = 2, signed = true) {
     if (x == null || !isFinite(x)) return "—";
     const v = x * 100;
     const a = Math.abs(v);
     const s = a >= 1000 ? Math.round(v).toLocaleString("en-US") : v.toFixed(a >= 100 ? 0 : digits);
-    return (signed && v > 0 ? "+" : "") + s + "%";
+    return (signed && v > 0 ? "+" : "") + s.replace(/^-/, "−") + "%";
   }
   const mult = (x) => (x == null || !isFinite(x) ? "—" : x.toFixed(x >= 100 ? 0 : 1) + "×");
   const price = (x) => (x == null ? "—" : "$" + x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   const trim = (t) => t.replace(/\.0+(?=[A-Z]?$)/, "").replace(/(\.\d*?[1-9])0+(?=[A-Z]?$)/, "$1");
-  const axisUsd = (v) => (v === 0 ? "$0" : (v < 0 ? "-$" : "$") + trim(compact(Math.abs(v))));
+  const axisUsd = (v) => (v === 0 ? "$0" : (v < 0 ? "−$" : "$") + trim(compact(Math.abs(v))));
   // Room for a y-axis label; in Hebrew "$20T" is written "$20 טריליון", which needs more.
   const axisLen = (t) => t.length * 7 + (window.MRFINK_LANG === "he" && /[KMBT]$/.test(t) ? 44 : 0);
   const axisNum = (v) => (v === 0 ? "0" : trim(compact(v)));
@@ -77,19 +79,26 @@
   const qlabel = (p) => { const [y, m] = p.split("-"); return `Q${Math.floor((+m - 1) / 3) + 1} ${y}`; };
   const qshort = (p) => qlabel(p).replace(" 20", " ’");
   const d0 = (iso) => new Date(iso.length === 10 ? iso + "T00:00:00Z" : iso);
-  const dateL = (iso) => (iso ? d0(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "—");
+  // Dates in running text are written out in full ("October 31, 2026"); chart axes keep short months.
+  const dateL = (iso) => (iso ? d0(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }) : "—");
   const monthL = (iso) => d0(iso).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }) + " ’" + iso.slice(2, 4);
   function ago(iso) {
     const s = (Date.now() - d0(iso).getTime()) / 1000;
     if (s < 90) return "just now";
-    if (s < 3600) return `${Math.round(s / 60)} min ago`;
-    if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-    if (s < 86400 * 30) return `${Math.round(s / 86400)} d ago`;
+    const n = (x, unit) => `${x} ${unit}${x === 1 ? "" : "s"} ago`;
+    if (s < 3600) return n(Math.round(s / 60), "minute");
+    if (s < 86400) return n(Math.round(s / 3600), "hour");
+    if (s < 86400 * 2) return "yesterday";
+    if (s < 86400 * 30) return n(Math.round(s / 86400), "day");
     return dateL(iso);
   }
   const NAME_FIX = { "AMAZON COM INC": "Amazon.com Inc.", "ELI LILLY & Co": "Eli Lilly and Co.", "Nvidia Corp": "NVIDIA Corp.", "Nvidia Corp.": "NVIDIA Corp." };
+  // Full legal names from the price source ("Amazon.com, Inc."), by the SEC title they replace.
+  const LEGAL = {};
+  const learnLegal = (s) => { if (s && s.legal && s.name) LEGAL[s.name] = s.legal; };
   function niceName(n) {
     if (!n) return "";
+    if (LEGAL[n]) return LEGAL[n];
     if (NAME_FIX[n]) return NAME_FIX[n];
     let s = n.replace(/\s*\/[A-Z]+\/?\s*$/i, "").replace(/\s+\/NEW$/i, "");
     const letters = s.replace(/[^A-Za-z]/g, "");
@@ -130,6 +139,13 @@
   function rangeLabel() {
     return { "1Y": "past year", "3Y": "past 3 years", "5Y": "past 5 years", Max: `since ${qlabel(D.meta.periods[0])}` }[state.range];
   }
+  /** The change over the chart's range as one sentence: "Up $8.41 trillion (88.6%) over the past five years." */
+  function rangeSentence(t0, t1) {
+    const span = { "1Y": "over the past year", "3Y": "over the past three years", "5Y": "over the past five years", Max: `since ${qlabel(D.meta.periods[0])}` }[state.range];
+    return `${t1 >= t0 ? "Up" : "Down"} ${longUnits(usd(Math.abs(t1 - t0)))} (${pct(Math.abs(t1 / t0 - 1), 1, false)}) ${span}.`;
+  }
+  // Exchange names as the exchanges write them ("NASDAQ" -> "Nasdaq").
+  const EXCH = (x) => ({ NASDAQ: "Nasdaq", NYSE: "NYSE", "NYSE ARCA": "NYSE Arca", "NYSE AMERICAN": "NYSE American", CBOE: "Cboe", OTC: "OTC" }[String(x).toUpperCase()] || x);
   const tkChip = (s) => `<span class="tk" style="--tk:${SECTOR_COLOR[s.sector] || "#5f6368"}">${esc(s.ticker)}</span>`;
   const dot = (id) => `<span class="mdot" style="background:${mColor(id)}"></span>`;
 
@@ -287,7 +303,7 @@
       case "px": return price(p);
       case "pill": return pill(dayChg(t), { sm: true });
       case "pillLg": return pill(dayChg(t));
-      case "chgabs": { const q = Q[t]; if (!q || !q.prevClose || !p) return "—"; const d = p - q.prevClose; return `<span class="${d >= 0 ? "txt-up" : "txt-down"}">${d >= 0 ? "+" : "-"}${price(Math.abs(d)).slice(1)}</span>`; }
+      case "chgabs": { const q = Q[t]; if (!q || !q.prevClose || !p) return "—"; const d = p - q.prevClose; return `<span class="${d >= 0 ? "txt-up" : "txt-down"}">${d >= 0 ? "+" : "−"}${price(Math.abs(d)).slice(1)}</span>`; }
       case "mcap": { const v = mcapNow(t); return v ? usd(v) : "n/a"; }
       case "pe": { const k = valK(t, f); return f.pe != null && k ? mult(f.pe * k) : p && f.epsTTM > 0 && !splitAfter(t, f.priceDate) ? mult(p / f.epsTTM) : f.pe != null ? mult(f.pe) : "—"; }
       case "ps": { const k = valK(t, f); return f.ps == null ? mult(null) : mult(f.ps * (k || 1)); }
@@ -381,7 +397,8 @@
     document.querySelectorAll("[data-live]").forEach((n) => {
       const t = n.dataset.t;
       if (!VIEW_KINDS.has(n.dataset.live) && !changed.has(t)) return;
-      n.innerHTML = liveVal(n.dataset.live, t, n.dataset.n ? +n.dataset.n : "");
+      const h = liveVal(n.dataset.live, t, n.dataset.n ? +n.dataset.n : "");
+      n.innerHTML = n.hasAttribute("data-long") ? longUnits(h) : h;
       if (n.dataset.live === "px" && Q[t] && Q[t].dir) {
         n.classList.remove("flash-up", "flash-down");
         void n.offsetWidth;
@@ -431,6 +448,7 @@
         return r.json();
       }).then(({ security: s, history: h, quote: q }) => {
         D.securities[s.cusip] = { ...s, lite: true };
+        learnLegal(s);
         if (h && h.c && h.c.length) HL[s.ticker] = decodeHistory(h);
         if (q) {
           const cur = Q[s.ticker] || (Q[s.ticker] = {});
@@ -706,11 +724,13 @@
     const age = (Date.now() - d0(checked).getTime()) / 60000;
     box.classList.toggle("on", !!live && age < 45);
     box.classList.toggle("stale", !!live && age >= 45);
+    const when = ago(checked);
+    const at = /\d{4}$/.test(when) ? `on ${when}` : when;
     $("live-text").textContent = live
-      ? `${age < 45 ? "Live" : "Delayed"} · SEC checked ${ago(checked)}`
-      : `Snapshot · SEC data ${dateL(checked.slice(0, 10))}`;
+      ? `${age < 45 ? "Data is current." : "Data may be delayed."} SEC filings were last checked ${at}.`
+      : `This is a saved copy of the data. SEC filings are as of ${dateL(checked.slice(0, 10))}.`;
     box.title = live ? "EDGAR is re-read on a schedule; the page updates itself when a manager or company files." : "A saved copy of the data. The hosted version updates itself from EDGAR.";
-    document.querySelectorAll("[data-checked]").forEach((n) => { n.textContent = `checked ${ago(checked)}`; });
+    document.querySelectorAll("[data-checked]").forEach((n) => { n.textContent = `Checked ${ago(checked)}`; });
   }
 
   // ---------- search ----------
@@ -772,20 +792,22 @@
   }
   function heroFigure(v, t0, t1, lastFiled) {
     const id = state.view, a = aumOf(id);
-    const change = `${pill(t1 / t0 - 1)}<span class="figure-chg ${t1 >= t0 ? "txt-up" : "txt-down"}">${usdS(t1 - t0)}</span><span class="muted">${rangeLabel()}</span>`;
-    const held = `<p class="figure-note">Holdings as of ${dateL(D.meta.latest)} · last filed ${dateL(lastFiled)}</p>`;
+    const delta = `<p class="figure-delta ${t1 >= t0 ? "txt-up" : "txt-down"}">${esc(rangeSentence(t0, t1))}</p>`;
+    const held = `<p class="figure-note">${esc(`Holdings as of ${dateL(D.meta.latest)}, as last filed on ${dateL(lastFiled)}.`)}</p>`;
+    const cta = `<div class="cta"><button type="button" class="btn btn-primary" data-scroll="hold-h">View holdings</button><button type="button" class="btn" data-scroll="cmp-h">Compare managers</button></div>`;
     if (!a) {
-      return `<p class="hero-sub">13F reported equity holdings · ${v.positions.toLocaleString("en-US")} securities</p>
-          <div class="figure"><span class="figure-value">${usd(t1)}</span>${change}</div>${held}${mtmLine(v)}`;
+      return `<p class="hero-sub">${esc(`Holdings of U.S.-listed stocks reported on Form 13F, across ${v.positions.toLocaleString("en-US")} securities.`)}</p>
+          <div class="figure"><span class="figure-value">${longUnits(usd(t1))}</span></div>${delta}${cta}${held}${mtmLine(v)}`;
     }
-    const L = (kind, tag = "span", cls = "") => `<${tag}${cls ? ` class="${cls}"` : ""} data-live="${kind}" data-t="${id}">${liveVal(kind, id)}</${tag}>`;
-    return `<p class="hero-sub">Total assets under management</p>
-          <div class="figure">${L("aum", "span", "figure-value")}${L("aumchg")}</div>
-          <div class="figure f13"><span class="f13-label">US-listed stocks in the 13F</span>${L("b13f", "b", "f13-value")}${L("b13fpct", "span", "muted")}${L("b13fchg")}</div>
-          <div class="figure f13"><span class="f13-label">At quarter-end prices</span><b class="f13-value">${usd(t1)}</b>${change}</div>
+    const L = (kind, tag = "span", cls = "", long = false) => `<${tag}${cls ? ` class="${cls}"` : ""} data-live="${kind}" data-t="${id}"${long ? " data-long" : ""}>${long ? longUnits(liveVal(kind, id)) : liveVal(kind, id)}</${tag}>`;
+    return `<p class="hero-sub">Total assets under management, valued at today’s prices.</p>
+          <div class="figure">${L("aum", "span", "figure-value", true)}${L("aumchg")}</div>
+          ${cta}
+          <div class="figure f13"><span class="f13-label">U.S.-listed stocks reported on Form 13F</span>${L("b13f", "b", "f13-value")}${L("b13fpct", "span", "muted")}${L("b13fchg")}</div>
+          <div class="figure f13"><span class="f13-label">At quarter-end prices</span><b class="f13-value">${usd(t1)}</b>${pill(t1 / t0 - 1)}<span class="muted">${rangeLabel()}</span></div>
           ${held}
           ${liveNote(v, true)}
-          <p class="figure-note">The 13F covers only US-listed stocks. Bonds, non-US stocks, cash and private funds are not in it. The chart and tables below are the 13F.</p>`;
+          <p class="figure-note">Form 13F covers only U.S.-listed stocks. Bonds, non-U.S. stocks, cash and private funds are not included. The chart and tables below are drawn from Form 13F.</p>`;
   }
   // ---------- rail cards ----------
   function feedTitle(e) {
@@ -816,7 +838,7 @@
     return `<section class="card" aria-labelledby="feed-h">
       <div class="card-head"><h2 id="feed-h">${ticker ? "Recent filings" : "Latest SEC filings"}</h2><span class="feed-meta" data-checked></span></div>
       ${tabs}<div class="list wrap">${rows}</div>
-      ${items.length > 7 ? `<button type="button" class="more" data-more>${state.feedMore ? "Show fewer" : `Show ${Math.min(30, items.length) - 7} more`}</button>` : ""}
+      ${items.length > 7 ? `<button type="button" class="more" data-more>${state.feedMore ? "Show fewer" : `Show ${Math.min(30, items.length) - 7} more filings`}</button>` : ""}
     </section>`;
   }
   // ---------- news (pipeline/news.py: company press releases from 8-Ks, Finnhub headlines) ----------
@@ -976,19 +998,26 @@
 
     $("app").innerHTML = `
       <div class="main">
+        <div class="panel hero-panel">
         <div class="hero">
           <nav class="crumbs" aria-label="Breadcrumb"><a href="#big3">Managers</a><span aria-hidden="true">›</span><span>${esc(MGR_NAME[state.view])}</span></nav>
-          <h1>${state.view === "big3" ? "BlackRock, Vanguard &amp; State Street" : esc(v.name)}</h1>
+          <h1>${state.view === "big3" ? "BlackRock, Vanguard and State Street" : esc(v.name)}</h1>
           ${heroFigure(v, t0, t1, lastFiled)}
         </div>
-        ${seasonBanner(v)}
-        ${v.early && state.early ? earlySection(v) : ""}
         <div class="chart-block">
           ${rangeBar(toggles)}
           ${state.view === "big3" && state.homeMode === "managers" ? `<div class="legend">${MGRS.map((id) => `<span><i style="background:${mColor(id)}"></i>${MGR_NAME[id]}</span>`).join("")}</div>` : ""}
           <div class="chart" id="home-chart"></div>
           <div class="bridge"><span>Top ${D.meta.topN}, last quarter:</span><span>net buying <b class="${s.flow >= 0 ? "txt-up" : "txt-down"}">${usdS(s.flow)}</b></span><span>price moves <b class="${s.move >= 0 ? "txt-up" : "txt-down"}">${usdS(s.move)}</b></span><span>${s.added} added, ${s.trimmed} trimmed</span></div>
           <div class="bridge"><span>Top ${D.meta.topN} at today’s prices:</span><span data-live="mtm" data-t="">${mtm()}</span></div>
+        </div>
+        </div>
+        ${seasonBanner(v)}
+        ${v.early && state.early ? earlySection(v) : ""}
+        <div class="tiles">
+          <section class="tile"><h2>Securities held</h2><p class="tile-value">${v.positions.toLocaleString("en-US")}</p><p class="tile-text">Stocks and funds in the latest Form 13F.</p></section>
+          <section class="tile"><h2>Top ${D.meta.topN} companies</h2><p class="tile-value">${KV("topshare")}</p><p class="tile-text">The share of the portfolio held in the ${D.meta.topN} largest company positions.</p></section>
+          <section class="tile"><h2>Typical stake</h2><p class="tile-value">${pct(s.median, 1, false)}</p><p class="tile-text">${state.view === "big3" ? `The typical share of a top‑${D.meta.topN} company that the three firms own together.` : `The typical share of a top‑${D.meta.topN} company that ${esc(MGR_NAME[state.view])} owns.`}</p></section>
         </div>
         <section class="section" aria-labelledby="hold-h">
           <div class="section-head">
@@ -1010,14 +1039,14 @@
           <dl class="kv plain">
             <div><dt>Total today</dt><dd><b>${KV("aum")}</b></dd></div>
             <div><dt>Change today</dt><dd>${KV("dayv")}</dd></div>
-            <div><dt>Share in US stocks</dt><dd>${KV("b13fshare")}</dd></div>
+            <div><dt>Share in U.S. stocks</dt><dd>${KV("b13fshare")}</dd></div>
           </dl>
           <p class="foot card-foot"><span>Last reported:</span> ${aumOf(state.view).url ? `<a href="${esc(aumOf(state.view).url)}" target="_blank" rel="noopener" title="${esc(aumOf(state.view).source || "")}">${usd(aumOf(state.view).value)}</a>` : usd(aumOf(state.view).value)}</p>
           <p class="foot card-foot">Today’s total adds the move in its stocks since then; bonds and cash stay at the reported value.</p>
         </section>` : ""}
         <section class="card" aria-labelledby="ks-h">
-          <div class="card-head"><h2 id="ks-h">US stock portfolio</h2></div>
-          <p class="card-sub">The US-listed stocks in the quarterly 13F report. The chart and table on this page show this portfolio.</p>
+          <div class="card-head"><h2 id="ks-h">U.S. stock portfolio</h2></div>
+          <p class="card-sub">The U.S.-listed stocks in the quarterly 13F report. The chart and table on this page show this portfolio.</p>
           <dl class="kv plain">
             <div><dt>Value today</dt><dd><b>${KV("b13f")}</b></dd></div>
             <div><dt>Value on ${dateL(D.meta.latest)}</dt><dd>${usd(s.total)}</dd></div>
@@ -1025,15 +1054,6 @@
             <div><dt>Change in ${qlabel(D.meta.latest)}</dt><dd>${signed(s.total / v.totals[n - 2] - 1)}</dd></div>
           </dl>
           <p class="foot card-foot">${KV("covnote")}</p>
-        </section>
-        <section class="card" aria-labelledby="ks-mix-h">
-          <div class="card-head"><h2 id="ks-mix-h">What’s inside</h2></div>
-          <dl class="kv plain">
-            <div><dt>Stocks and funds held</dt><dd>${v.positions.toLocaleString("en-US")}</dd></div>
-            <div><dt>Top ${D.meta.topN} companies, value today</dt><dd>${KV("topv")}</dd></div>
-            <div><dt>Top ${D.meta.topN} share of portfolio</dt><dd>${KV("topshare")}</dd></div>
-            <div><dt>Typical stake in a top-${D.meta.topN} company</dt><dd>${pct(s.median, 1, false)}</dd></div>
-          </dl>
         </section>
         <section class="card" aria-labelledby="ks-rep-h">
           <div class="card-head"><h2 id="ks-rep-h">Reports</h2></div>
@@ -1237,7 +1257,7 @@
         <li>Every Form 13F-HR from BlackRock (2 registrants), Vanguard (11 advisers; Vanguard Group has reported through affiliates since Q1 2026) and State Street, Q1 2017 to ${qlabel(D.meta.latest)}, read directly from SEC EDGAR. Restatements replace the original filing and new-holdings amendments add to it. Options and bonds are excluded.</li>
         <li>Stock splits and CUSIP changes are detected from the filings and adjusted, so share counts compare across time. Funds and ETFs are identified with OpenFIGI and excluded.</li>
         <li>Fundamentals come from the XBRL data companies file with their 10-Q and 10-K. Schedule 13G stakes come from the managers’ ownership filings, which arrive between 13F reports.</li>
-        <li>The hosted version re-reads EDGAR every 5 minutes and refreshes this page when a new 13F, 13G, 10-Q or 10-K appears. 13F reports lag the quarter by up to 45 days and cover US-listed long positions only. Not investment advice.</li>
+        <li>The hosted version re-reads EDGAR every 5 minutes and refreshes this page when a new 13F, 13G, 10-Q or 10-K appears. 13F reports lag the quarter by up to 45 days and cover U.S.-listed long positions only. Not investment advice.</li>
         <li>Trintel is an independent project, not affiliated with BlackRock, Vanguard or State Street.</li>
       </ul>
       <p class="foot">${qlabel(D.meta.latest)} filings: ${view().sources.map((x) => `<a href="${x.url}" target="_blank" rel="noopener">${esc(x.entity)}</a>`).join(" · ")}</p>
@@ -1585,20 +1605,22 @@
 
     $("app").innerHTML = `
       <div class="main">
+        ${coNav(s)}
+        <div class="panel hero-panel co-panel">
         <div class="hero">
-          ${coNav(s)}
-          <nav class="crumbs" aria-label="Breadcrumb"><span>${esc(s.ticker)}${s.exchange ? " • " + esc(s.exchange.toUpperCase()) : ""}</span></nav>
-          <h1>${esc(niceName(s.name))} ${tkChip(s)}<span class="co-acts"><button type="button" class="follow" data-follow="${esc(s.ticker)}" aria-pressed="${isWatched(s.ticker)}">${isWatched(s.ticker) ? "★ Following" : "☆ Follow"}</button><button type="button" class="follow" id="co-alerts" aria-expanded="false" aria-controls="alert-panel">🔔 Alerts</button></span></h1>
-          <div class="alert-panel" id="alert-panel" hidden>${alertPanel(s)}</div>
-          <p class="hero-sub">${esc(s.sector || "")}${s.industry ? " · " + esc(s.industry) : ""}</p>
+          <p class="eyebrow">${tkChip(s)}<span>${esc([s.exchange ? EXCH(s.exchange) : "", s.industry || s.sector || ""].filter(Boolean).join(" · "))}</span></p>
+          <h1>${esc(niceName(s.name))}</h1>
           <div class="figure" id="co-figure">${coFigure(s)}</div>
           <p class="figure-note">${live("stamp", s.ticker)} · 13F quarter-end price ${price(s.price)} on ${dateL(D.meta.latest)}</p>
+          <div class="cta co-acts"><button type="button" class="btn btn-primary follow" data-follow="${esc(s.ticker)}" aria-pressed="${isWatched(s.ticker)}">${isWatched(s.ticker) ? "★ Following" : "☆ Follow"}</button><button type="button" class="btn follow" id="co-alerts" aria-expanded="false" aria-controls="alert-panel">🔔 Alerts</button></div>
+          <div class="alert-panel" id="alert-panel" hidden>${alertPanel(s)}</div>
         </div>
         <div class="chart-block">
           ${(state.coMode === "price" ? pxRangeBar : rangeBar)(`<div class="toggles" role="group" aria-label="Chart metric">${[["price", "Price"], ["shares", "Shares held"], ["value", "Value held"]].map(([k, l]) => `<button type="button" class="chip" data-co-mode="${k}" aria-pressed="${state.coMode === k}">${l}</button>`).join("")}${state.coMode === "price" && s.ticker !== "SPY" ? `<button type="button" class="chip cmp" data-cmp aria-pressed="${state.cmp}">vs S&amp;P 500</button>` : ""}</div>`)}
           ${state.coMode !== "price" ? `<div class="legend">${MGRS.filter((id) => holder(c, id)).map((id) => `<span><i style="background:${mColor(id)}"></i>${MGR_NAME[id]}</span>`).join("")}</div>` : ""}
           <div class="chart" id="co-chart"></div>
           ${state.coMode !== "price" && (s.splits || []).length ? `<p class="figure-note">Share counts split-adjusted for ${(s.splits || []).map((sp) => (sp.ratio >= 1 ? `${sp.ratio}:1` : `1:${Math.round(1 / sp.ratio)}`) + " in " + qlabel(sp.period)).join(" and ")}.</p>` : ""}
+        </div>
         </div>
         ${emergingSection(s)}
         ${fundsSection(s)}
@@ -1779,7 +1801,7 @@
     const span = state.pxRange === "Max" ? Infinity : state.pxRange === "YTD" ? null : (PX_RANGES.find(([k]) => k === state.pxRange) || [0, 0])[1];
     const short = pts.length && (state.pxRange === "Max" || (span && pts[0][0] - (Date.now() - span * 86400000) > 7 * 86400000));
     const label2 = short ? `since ${dateL(new Date(pts[0][0]).toISOString().slice(0, 10))}` : label;
-    return `<span class="figure-value">${live("px", t)}</span>${pill(p / base - 1)}<span class="figure-chg ${p >= base ? "txt-up" : "txt-down"}">${p >= base ? "+" : "-"}${price(Math.abs(p - base)).slice(1)}</span><span class="muted">${label2}</span>`;
+    return `<span class="figure-value">${live("px", t)}</span>${pill(p / base - 1)}<span class="figure-chg ${p >= base ? "txt-up" : "txt-down"}">${p >= base ? "+" : "−"}${price(Math.abs(p - base)).slice(1)}</span><span class="muted">${label2}</span>`;
   }
   function drawCoChart(s) {
     const host = $("co-chart");
@@ -2158,7 +2180,7 @@
     return `<div class="an-grid">
       ${panelH("w6", `${who} stake`, `share of all shares outstanding · median ${pct(med, 1, false)}`, hbars(bars, { fmt: (y) => pct(y, 1, false) }))}
       ${panelH("w6", "Net buying last quarter", `${view === "big3" ? "Big Three combined" : who}, Δ shares × quarter-end price`, hbars(flows))}
-      ${panelH("w12", "Largest US banks", `${qlabel(D.meta.latest)} 13F · prices live`, `<div class="table-scroll flat"><table class="tbl peers"><thead><tr><th class="l fz fz-em" scope="col">Bank</th><th scope="col">Price</th><th scope="col">Today</th><th scope="col">Market cap</th><th scope="col">${who} stake</th>${MGRS.map((m) => `<th scope="col">${MGR_NAME[m]}</th>`).join("")}<th scope="col">QoQ shares</th><th scope="col">QoQ net flow</th><th scope="col">YoY shares</th><th scope="col">P/E</th><th scope="col">ROE</th></tr></thead><tbody>${body}</tbody></table></div>`,
+      ${panelH("w12", "Largest U.S. banks", `${qlabel(D.meta.latest)} 13F · prices live`, `<div class="table-scroll flat"><table class="tbl peers"><thead><tr><th class="l fz fz-em" scope="col">Bank</th><th scope="col">Price</th><th scope="col">Today</th><th scope="col">Market cap</th><th scope="col">${who} stake</th>${MGRS.map((m) => `<th scope="col">${MGR_NAME[m]}</th>`).join("")}<th scope="col">QoQ shares</th><th scope="col">QoQ net flow</th><th scope="col">YoY shares</th><th scope="col">P/E</th><th scope="col">ROE</th></tr></thead><tbody>${body}</tbody></table></div>`,
         `Stake = shares held at the end of ${qlabel(D.meta.latest)} ÷ the latest shares outstanding the company reported. QoQ and YoY are the ${view === "big3" ? "Big Three’s combined" : `${who}’s`} changes in shares. Market cap and P/E use the live price with the latest reported shares and earnings. The first row is highlighted for comparison.`)}
     </div>`;
   }
@@ -2195,7 +2217,7 @@
       const own = peers.map((r) => r.own).filter((x) => x != null);
       const t = p0.qoq && p0.qoq.trade;
       const who = view === "big3" ? "the Big Three own" : `${MGR_NAME[view]} owns`;
-      pts.push(`<li><span>Banks: ${who} <b>${pct(p0.own, 1, false)}</b> of ${tk(p0.ticker)}, against a median of ${pct(median(own), 1, false)} for the ${own.length} largest US banks;</span>${t ? ` <span>last quarter ${view === "big3" ? "they" : "it"} ${t >= 0 ? "bought" : "sold"} ${usd(Math.abs(t))} of it.</span>` : ""}</li>`);
+      pts.push(`<li><span>Banks: ${who} <b>${pct(p0.own, 1, false)}</b> of ${tk(p0.ticker)}, against a median of ${pct(median(own), 1, false)} for the ${own.length} largest U.S. banks;</span>${t ? ` <span>last quarter ${view === "big3" ? "they" : "it"} ${t >= 0 ? "bought" : "sold"} ${usd(Math.abs(t))} of it.</span>` : ""}</li>`);
     }
     const secItems = sectorAgg(rows).map((x) => ({ label: SHORT_SECTOR[x.label] || x.label, value: x.trade, color: x.trade >= 0 ? "var(--pos-line)" : "var(--neg-line)", title: x.label, href: secHref(x.label) })).sort((a, b) => b.value - a.value);
     return `<div class="an-grid">
@@ -2212,7 +2234,7 @@
     $("app").innerHTML = `<div class="main an-main">
       <div class="hero">
         <nav class="crumbs" aria-label="Breadcrumb"><a href="#analytics">Analytics</a><span aria-hidden="true">›</span><span>${esc(MGR_NAME[a.view])}</span></nav>
-        <h1>${a.view === "big3" ? "BlackRock, Vanguard &amp; State Street" : esc(v.name)}</h1>
+        <h1>${a.view === "big3" ? "BlackRock, Vanguard and State Street" : esc(v.name)}</h1>
         <p class="hero-sub">13F for ${qlabel(D.meta.latest)} · quarter ended ${dateL(D.meta.latest)}</p>
       </div>
       <div class="tabs an-mgr" role="group" aria-label="Manager">${VIEWS.map((id) => `<button type="button" class="chip" data-an-view="${id}" aria-pressed="${a.view === id}">${id === "big3" ? "" : dot(id)}${MGR_NAME[id]}</button>`).join("")}</div>
@@ -2585,7 +2607,7 @@
     ["report", "10-Q / 10-K", "A tracked company files its quarterly or annual report"],
     ["nport", "Fund holdings (N-PORT)", "A flagship index fund (IWM, VTI, SPSM…) publishes its portfolio"],
     ["health", "Site health", "Trintel stops updating or recovers, or a data check finds something to review (push only)"],
-    ["digest", "Weekly digest", "The week’s most important changes, every Friday after the US close (push only)"],
+    ["digest", "Weekly digest", "The week’s most important changes, every Friday after the U.S. close (push only)"],
   ];
   const nprefs = (() => {
     try { return JSON.parse(localStorage.getItem("mrfink.notify") || "null"); } catch (e) { return null; }
@@ -2860,6 +2882,7 @@
         // Company pages opened from data/co/ are not in the main file: keep them across the reload.
         for (const [c, sec0] of Object.entries(D.securities)) if (sec0.lite && !fresh.securities[c]) fresh.securities[c] = sec0;
         D = fresh;
+        Object.values(D.securities || {}).forEach(learnLegal);
         emSO = null;
         render();
         updateBell();
@@ -2885,6 +2908,7 @@
   };
   function boot(data) {
     D = data;
+    Object.values(D.securities || {}).forEach(learnLegal);
     Q = JSON.parse(JSON.stringify((D.quotes && D.quotes.quotes) || {}));
     try { const t = localStorage.getItem("mrfink.tab"); if (["overview", "analytics", "fundamentals"].includes(t)) state.tab = t; } catch (e) { /* storage unavailable */ }
     setupSearch();
@@ -2892,6 +2916,14 @@
     window.addEventListener("hashchange", route);
     if (HOSTED && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { /* offline mode unavailable */ });
     document.addEventListener("click", (e) => {
+      const sc = e.target.closest("[data-scroll]");
+      if (sc) { const h = $(sc.dataset.scroll); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      if (e.target.closest("[data-feed-link]")) {
+        e.preventDefault();
+        const go = () => { const h = $("feed-h"); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); };
+        if ($("feed-h")) go(); else { location.hash = "big3"; setTimeout(go, 300); }
+        return;
+      }
       if (e.target.closest("[data-etf-retry]")) { etfFailed = false; render(); return; }
       const same = e.target.closest('a[href^="#"]');
       if (same && same.getAttribute("href") === location.hash && !same.matches("[data-back], [data-replace]")) { window.scrollTo({ top: 0, behavior: "smooth" }); }

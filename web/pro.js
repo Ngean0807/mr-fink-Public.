@@ -274,8 +274,8 @@
           <p class="hero-sub">${esc(m.person)} · ${esc(m.style)}</p>
           ${guruNow(m)
             ? `<div class="figure"><span class="figure-value">${usd(guruNow(m))}</span>${T.pill(guruNow(m) / m.total - 1, { sm: true })}<span class="muted">at today’s prices</span></div>
-          <p class="figure-note"><b>${usd(m.total)}</b> <span>in ${m.positions.toLocaleString("en-US")} US-listed positions, 13F for ${T.qlabel(m.period)} (filed ${dateL(m.filed)})</span></p>`
-            : `<div class="figure"><span class="figure-value">${usd(m.total)}</span><span class="muted">in ${m.positions.toLocaleString("en-US")} US-listed positions, 13F for ${T.qlabel(m.period)} (filed ${dateL(m.filed)})</span></div>`}
+          <p class="figure-note"><b>${usd(m.total)}</b> <span>in ${m.positions.toLocaleString("en-US")} U.S.-listed positions, 13F for ${T.qlabel(m.period)} (filed ${dateL(m.filed)})</span></p>`
+            : `<div class="figure"><span class="figure-value">${usd(m.total)}</span><span class="muted">in ${m.positions.toLocaleString("en-US")} U.S.-listed positions, 13F for ${T.qlabel(m.period)} (filed ${dateL(m.filed)})</span></div>`}
         </div>
         <section class="section" aria-labelledby="gu-b"><div class="section-head"><h2 id="gu-b">Biggest buys in ${T.qlabel(m.period)}</h2></div>
           <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th scope="col">Bought</th><th scope="col">Change in shares</th><th scope="col">% of book</th></tr></thead>
@@ -286,7 +286,7 @@
         <section class="section" aria-labelledby="gu-t"><div class="section-head"><h2 id="gu-t">Largest holdings</h2></div>
           <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th scope="col">Value today</th><th scope="col">% of book</th><th scope="col">Last quarter</th></tr></thead>
           <tbody>${m.top.map((r) => gRow(r, `<td>${gVal(m, r)}</td><td>${pct(r.w, 1, false)}</td><td>${chg(r)}</td>`)).join("")}</tbody></table></div>
-          <p class="foot">From ${esc(m.name)}’s Form 13F on SEC EDGAR (US-listed stocks and options are reported; options are left out), compared with ${m.prevPeriod ? T.qlabel(m.prevPeriod) : "the previous quarter"}. A 13F is filed up to 45 days after the quarter ends.</p></section>
+          <p class="foot">From ${esc(m.name)}’s Form 13F on SEC EDGAR (U.S.-listed stocks and options are reported; options are left out), compared with ${m.prevPeriod ? T.qlabel(m.prevPeriod) : "the previous quarter"}. A 13F is filed up to 45 days after the quarter ends.</p></section>
       </div>`;
       return;
     }
@@ -349,7 +349,7 @@
     app.innerHTML = `<div class="main">
       <div class="hero">
         <h1>Israeli companies on Wall Street</h1>
-        <p class="hero-sub">${d.rows.length} Israeli companies listed in the US: how much of each the Big Three hold, what they did last quarter, and which famous investors are in.</p>
+        <p class="hero-sub">${d.rows.length} Israeli companies listed in the U.S.: how much of each the Big Three hold, what they did last quarter, and which famous investors are in.</p>
         ${held ? `<div class="figure"><span class="figure-value">${money(held)}</span><span class="muted">held by the Big Three in these companies</span></div>` : ""}
         <div class="toggles" role="group" aria-label="Currency"><button type="button" class="chip" data-cur="usd" aria-pressed="${!ilsOn}">$ Dollars</button><button type="button" class="chip" data-cur="ils" aria-pressed="${ilsOn}">₪ Shekels</button>${fx ? `<span class="muted fx">$1 = ₪${fx.toFixed(3)}</span>` : ""}</div>
       </div>
@@ -359,7 +359,7 @@
           <td class="l pf-why">${r.own ? interpret(r.own).map((x) => `<span>${esc(x)}</span>`).join("") || (r.own.q != null ? T.pill(r.own.q, { sm: true }) : "—") : d.ownersPending ? '<span class="muted">Ownership data is being added</span>' : '<span class="muted">Below $50M held</span>'}</td>
           <td class="l wrapc">${r.famous.map((id) => { const m = G.find((x) => x.id === id); return m ? `<a href="#gurus/${id}">${esc(m.name)}</a>` : ""; }).join(", ") || "—"}</td></tr>`).join("")}</tbody>
       </table></div>
-      <p class="foot">Israeli-founded or Israel-headquartered companies with a US listing. Holdings from the Big Three’s 13F filings for ${T.qlabel(T.D.meta.latest)}; stake where the company reports its share count to the SEC (many Israeli companies file a 20-F and do not). Prices from Yahoo Finance; shekel amounts at the latest dollar-shekel rate. Not investment advice.</p>
+      <p class="foot">Israeli-founded or Israel-headquartered companies with a U.S. listing. Holdings from the Big Three’s 13F filings for ${T.qlabel(T.D.meta.latest)}; stake where the company reports its share count to the SEC (many Israeli companies file a 20-F and do not). Prices from Yahoo Finance; shekel amounts at the latest dollar-shekel rate. Not investment advice.</p>
     </div>`;
     app.querySelectorAll("[data-cur]").forEach((b) => b.addEventListener("click", () => { ilsOn = b.dataset.cur === "ils"; try { localStorage.setItem("mrfink.ils", ilsOn ? "1" : "0"); } catch (e) { /* storage unavailable */ } T.render(); }));
   }

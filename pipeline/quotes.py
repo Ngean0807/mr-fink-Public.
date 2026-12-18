@@ -6,7 +6,9 @@ real-time trades over the Finnhub websocket when a key is configured (see web/ap
 """
 from __future__ import annotations
 
+import html
 import json
+import re
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -99,9 +101,26 @@ def history(ticker: str) -> dict:
     days = [t // 86400 for t, _ in pts]
     out = {"d0": days[0] if days else 0, "dd": [b - a for a, b in zip(days, days[1:])], "c": [round(c * 100) for _, c in pts],
            "sp": splits_of(res)}
+    if (res.get("meta") or {}).get("longName"):  # the company's full legal name, at no extra request
+        out["n"] = res["meta"]["longName"]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out))
     return out
+
+
+def legal_name(hist: dict | None) -> str | None:
+    """The full legal name carried with the price history ("NVIDIA Corporation"), tidied, or None."""
+    n = html.unescape((hist or {}).get("n") or "").strip()
+    n = re.sub(r"\s+", " ", n)
+    # Fall back to the SEC name when the price source has only a ticker or an all-caps label.
+    if len(n) < 3 or not re.search(r"[a-z]", n):
+        return None
+    return n
+
+
+def strip_names(hist: dict) -> dict:
+    """Price histories without the name field, for the compact history file the page decodes."""
+    return {t: {k: v for k, v in h.items() if k != "n"} for t, h in hist.items()}
 
 
 def close_on(hist: dict | None, iso: str | None) -> float | None:

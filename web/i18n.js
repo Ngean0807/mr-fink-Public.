@@ -42,7 +42,7 @@
   document.documentElement.dir = "rtl";
   const font = document.createElement("link");
   font.rel = "stylesheet";
-  font.href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600&display=swap";
+  font.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap";
   document.head.appendChild(font);
 
   const I = window.MRFINK_I18N;  // dictionary and patterns (i18n-he.js)
@@ -50,22 +50,24 @@
   const SVGNS = "http://www.w3.org/2000/svg";
 
   // ---------- value formatters ----------
-  const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+  const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12,
+    January: 1, February: 2, March: 3, April: 4, June: 6, July: 7, August: 8, September: 9, October: 10, November: 11, December: 12 };
+  const MONS = "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
   const MON_HE = ["", "ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני", "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"];
   const MONTH_HE = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
-  const UNIT = { K: "אלף", M: "מיליון", B: "מיליארד", T: "טריליון" };
+  const UNIT = { K: "אלף", M: "מיליון", B: "מיליארד", T: "טריליון", thousand: "אלף", million: "מיליון", billion: "מיליארד", trillion: "טריליון" };
   const iso = (s) => LRI + s + PDI;
   /** "$389B" -> "$389 מיליארד", "+17.4%" stays, isolated left to right so signs stay in place. */
   function num(s) {
-    const m = /^([+\-−]?\$?[+\-−]?)(\d[\d,]*(?:\.\d+)?)([KMBT])$/.exec(s);
+    const m = /^([+\-−]?\$?[+\-−]?)(\d[\d,]*(?:\.\d+)?) ?([KMBT]|thousand|million|billion|trillion)$/.exec(s);
     if (m) return iso(m[1] + m[2]) + " " + UNIT[m[3]];
     return iso(s);
   }
   /** "Jun 30, 2026" -> "30.6.2026"; "Jun 30" -> "30.6"; "Jan ’24" -> "ינו׳ 24" */
   function date(s) {
-    let m = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4})$/.exec(s);
+    let m = new RegExp(`^(${MONS}) (\\d{1,2}), (\\d{4})$`).exec(s);
     if (m) return iso(`${m[2]}.${MON[m[1]]}.${m[3]}`);
-    m = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})$/.exec(s);
+    m = new RegExp(`^(${MONS}) (\\d{1,2})$`).exec(s);
     if (m) return `${m[2]} ב${MONTH_HE[MON[m[1]]]}`;
     m = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ’(\d\d)$/.exec(s);
     if (m) return `${MON_HE[MON[m[1]]]} ${m[2]}`;
@@ -85,7 +87,7 @@
     return iso(`${h}:${m[2]}`);
   }
   const MGR = { BlackRock: "בלקרוק", Vanguard: "ואנגארד", "State Street": "סטייט סטריט", "Big Three": "שלוש הגדולות" };
-  const NUMRE = /^[+\-−]?\$?[+\-−]?\d[\d,]*(?:\.\d+)?(?:[KMBT]|%|×| pp| pts)?$/;
+  const NUMRE = /^[+\-−]?\$?[+\-−]?\d[\d,]*(?:\.\d+)?(?:[KMBT]|%|×| pp| pts| thousand| million| billion| trillion)?$/;
 
   /** Any one value inside a sentence: a number, date, quarter, manager or a phrase in the dictionary.
    *  Anything else (a company, fund or person name, a ticker) is kept as written. */
@@ -122,7 +124,7 @@
     if (cache.has(s)) return cache.get(s);
     let out = null;
     if (Object.prototype.hasOwnProperty.call(I.dict, s)) out = I.dict[s];
-    else if (NUMRE.test(s)) out = /[KMBT]$|pp$|pts$/.test(s) ? v(s) : null;
+    else if (NUMRE.test(s)) out = /[KMBT]$|pp$|pts$|illion$|thousand$/.test(s) ? v(s) : null;
     else out = date(s) || quarter(s) || clock(s) || (MGR[s] && !inner ? MGR[s] : null);
     if (out == null) {
       for (const [re, fn] of I.patterns) {

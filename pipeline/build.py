@@ -330,9 +330,11 @@ def write_company_pages(lite: dict[str, dict], quotes_now: dict) -> None:
         q = {**(day.get(t) or {}), **(quotes_now.get(t) or {})}  # the batch quote is the fresher price
         if day.get(t, {}).get("intraday"):
             q["intraday"] = day[t]["intraday"]
+        if quotes.legal_name(hist.get(t)):
+            meta = {**meta, "legal": quotes.legal_name(hist.get(t))}
         if quotes.recent_splits(hist.get(t)):
             q["splits"] = quotes.recent_splits(hist.get(t))
-        (folder / f"{slug}.json").write_text(json.dumps({"security": meta, "history": hist.get(t), "quote": q or None}, separators=(",", ":")))
+        (folder / f"{slug}.json").write_text(json.dumps({"security": meta, "history": {k: v for k, v in (hist.get(t) or {}).items() if k != "n"} or None, "quote": q or None}, separators=(",", ":")))
         written.add(f"{slug}.json")
     for f in folder.glob("*.json"):
         if f.name not in written:
@@ -644,6 +646,10 @@ def main() -> None:
     print(f"[{time.time() - t0:,.0f}s] views")
     tickers = sorted({m["ticker"] for m in sec_meta.values()} | {"SPY"})  # SPY: the chart's S&P 500 comparison
     quote_data, price_history = quotes.build(tickers)
+    # Full legal names from the price source ("Amazon.com, Inc."); the page shows them over SEC titles.
+    for m in sec_meta.values():
+        if quotes.legal_name(price_history.get(m["ticker"])):
+            m["legal"] = quotes.legal_name(price_history.get(m["ticker"]))
     # Emerging names without a full company page still need a price on first paint.
     light = sorted(({r["ticker"] for r in emerging_rows} | {m["ticker"] for m in lite.values()} | set(book13f["t"]) | {"IWM"}) - set(quote_data["quotes"]))
     quote_data["quotes"].update(quotes.batch_quotes(light))
@@ -671,7 +677,7 @@ def main() -> None:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, separators=(",", ":")))
     OUT.with_name("quotes.json").write_text(json.dumps(quote_data, separators=(",", ":")))
-    OUT.with_name("history.json").write_text(json.dumps(price_history, separators=(",", ":")))
+    OUT.with_name("history.json").write_text(json.dumps(quotes.strip_names(price_history), separators=(",", ":")))
     print(f"[{time.time() - t0:,.0f}s] quotes")
     write_company_pages(lite, data["quotes"]["quotes"])
     print(f"[{time.time() - t0:,.0f}s] company pages written")
