@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: read
-  actions: read     # deploy-pages.sh looks up this run's Pages artifact
   pages: write
   id-token: write
 
@@ -123,17 +122,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: .github/scripts
-      # A build version unique to the run: Pages ignores a second deployment of the same version,
-      # and actions/deploy-pages always sends the commit SHA (see the script).
-      - name: Deploy
-        id: deployment
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: .github/scripts/deploy-pages.sh 1
-      - name: Deploy with the standard action
-        id: fallback
-        if: steps.deployment.outcome == 'failure'
+      # Pages ties a deployment to a real commit (a made-up build version is refused with 404), so
+      # every refresh of one commit deploys under the same version. Deploying only when the data
+      # changed or the live copy is getting old (pipeline/deploy_gate.py) keeps those repeats few.
+      - id: deployment
         uses: actions/deploy-pages@v4
         continue-on-error: true
       - name: Check the live site serves this build
@@ -142,11 +134,9 @@ jobs:
         run: .github/scripts/verify-live.sh 9   # a deployment that works is live within seconds
       - name: Deploy again
         id: deployment2
-        if: steps.check1.outcome == 'failure'
+        if: steps.deployment.outcome == 'failure' || steps.check1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
         continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: .github/scripts/deploy-pages.sh 2
       - name: Check again
-        if: steps.check1.outcome == 'failure'
+        if: steps.deployment.outcome == 'failure' || steps.check1.outcome == 'failure'
         run: .github/scripts/verify-live.sh
