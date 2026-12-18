@@ -1022,18 +1022,12 @@ svg.lu { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: roun
 .btn.primary:hover, .btn-primary:hover, .co-acts .btn.btn-primary:hover { background: #0062c4; }
 .co-acts .btn.btn-primary[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
-/* ---------- The dictionary (dictionary.js): a glossary at the foot of every page ---------- */
-.dict { border-top: 1px solid var(--line); background: var(--surface-2); }
-.dict-inner {
-  max-width: 1280px; margin: 0 auto; padding-block: 40px 56px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-}
-.dict-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; }
-.dict-head h2 { margin: 0 0 4px; font-size: 28px; letter-spacing: -.02em; }
-.dict-head .note { margin: 0; }
-.dict-q { width: min(100%, 320px); font: inherit; font-size: 16px; padding: 10px 14px; border: 1px solid var(--field); border-radius: 12px; background: var(--surface); color: var(--ink); }
+/* ---------- The dictionary (dictionary.js): its own page, #dictionary ---------- */
+.dict-page { grid-column: 1 / -1; gap: 16px; }
+.dict-q { width: min(100%, 360px); font: inherit; font-size: 16px; padding: 10px 14px; border: 1px solid var(--field); border-radius: 12px; background: var(--surface); color: var(--ink); }
 .dict-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dict-tier { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 12px; }
+.dict-tier:first-child { margin-top: 0; }
 .dict-tier > summary {
   list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 16px 20px;
 }
@@ -1053,9 +1047,8 @@ svg.lu { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: roun
 .dict-ex { display: block; margin-top: 6px; color: var(--ink); font-size: 14px; }
 .dict-none { margin-top: 16px; }
 @media (max-width: 640px) {
-  .dict-inner { padding-block: 28px calc(88px + env(safe-area-inset-bottom, 0px)); }  /* clear of the tab bar */
-  .page:has(+ .dict) { padding-bottom: 32px; }  /* the dictionary now clears the tab bar */
-  .dict-head h2 { font-size: 24px; }
+  .tabbar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tabbar a { font-size: 10.5px; }
   .dict-tier > summary { padding: 14px 16px; }
   .dict-list { padding: 0 16px 16px; }
 }

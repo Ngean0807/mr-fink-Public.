@@ -1,7 +1,7 @@
-/* Trintel: "The dictionary", a beginner's glossary at the foot of every page.
+/* Trintel: "The dictionary", a beginner's glossary on its own page (#dictionary).
    Every term the site uses, most important first: five tiers by how much a reader needs the term
    to understand the numbers, and within a tier by how central it is and how often it appears.
-   Written in English and Hebrew here (not through i18n.js), so the section is marked translate="no". */
+   Written in English and Hebrew here (not through i18n.js), so the page is marked translate="no". */
 (() => {
   const he = window.MRFINK_LANG === "he";
   const TIERS = [
@@ -173,12 +173,11 @@
     const key = (x[1] + " " + x[2] + " " + x[3] + " " + x[4]).toLowerCase();
     return `<div class="dict-item" data-k="${esc(key)}"><dt>${bidi(esc(term))}</dt><dd>${bidi(esc(def))}${ex ? `<span class="dict-ex">${he ? "דוגמה" : "Example"}: ${bidi(esc(ex))}</span>` : ""}</dd></div>`;
   };
-  const html = `<div class="dict-inner">
-    <div class="dict-head">
-      <div><h2 id="dict-h">${he ? "המילון" : "The dictionary"}</h2>
-        <p class="note">${he ? `כל מונח שמופיע ב-Trintel, מהחשוב ביותר: ${TERMS.length} מונחים בחמש דרגות חשיבות.` : `Every term on Trintel, most important first: ${TERMS.length} terms in five tiers.`}</p></div>
-      <input type="search" class="dict-q" id="dict-q" placeholder="${he ? "חיפוש מונח" : "Find a term"}" aria-label="${he ? "חיפוש במילון" : "Search the dictionary"}" autocomplete="off">
-    </div>
+  const body = () => `<div class="main dict-page" translate="no" lang="${he ? "he" : "en"}">
+    <div class="hero"><h1>${he ? "המילון" : "The dictionary"}</h1>
+      <p class="hero-sub">${he ? `כל מונח שמופיע ב-Trintel, מהחשוב ביותר: ${TERMS.length} מונחים בחמש דרגות חשיבות, בהגדרה פשוטה ועם דוגמה למונחים המרכזיים.` : `Every term on Trintel, most important first: ${TERMS.length} terms in five tiers, each defined in plain words, with a worked example for the key ones.`}</p></div>
+    <input type="search" class="dict-q" id="dict-q" placeholder="${he ? "חיפוש מונח" : "Find a term"}" aria-label="${he ? "חיפוש במילון" : "Search the dictionary"}" autocomplete="off">
+    <div>
     ${TIERS.map((t, i) => {
       const n = i + 1, items = TERMS.filter((x) => x[0] === n);
       return `<details class="dict-tier" data-tier="${n}" ${n <= 2 ? "open" : ""}>
@@ -186,31 +185,31 @@
         <dl class="dict-list">${items.map(entry).join("")}</dl></details>`;
     }).join("")}
     <p class="foot dict-none" hidden>${he ? "אין מונח כזה במילון." : "No term matches."}</p>
+    </div>
   </div>`;
 
-  const sec = document.createElement("section");
-  sec.className = "dict";
-  sec.id = "dictionary";
-  sec.setAttribute("aria-labelledby", "dict-h");
-  sec.setAttribute("translate", "no");  // already in the reader's language
-  sec.lang = he ? "he" : "en";
-  sec.innerHTML = html;
-  const app = document.getElementById("app");
-  if (!app) return;
-  app.after(sec);
-
-  // Search: show matching terms in every tier and open the tiers that have one.
-  const q = sec.querySelector("#dict-q");
-  q.addEventListener("input", () => {
-    const s = q.value.trim().toLowerCase();
-    let any = false;
-    sec.querySelectorAll(".dict-tier").forEach((d) => {
-      let hit = 0;
-      d.querySelectorAll(".dict-item").forEach((it) => { const ok = !s || it.dataset.k.includes(s); it.hidden = !ok; hit += ok; });
-      d.hidden = !hit;
-      if (s) d.open = hit > 0; else d.open = +d.dataset.tier <= 2;
-      any = any || hit > 0;
-    });
-    sec.querySelector(".dict-none").hidden = any;
+  // Its own page (#dictionary), with a tab between ETFs and Watchlist and a chip on wide screens.
+  const T = window.TRINTEL;
+  if (!T) return;
+  T.page("dictionary", {
+    match: (h) => h === "dictionary",
+    render(app) {
+      app.innerHTML = body();
+      // Search: show matching terms in every tier and open the tiers that have one.
+      const q = app.querySelector("#dict-q");
+      q.addEventListener("input", () => {
+        const s = q.value.trim().toLowerCase();
+        let any = false;
+        app.querySelectorAll(".dict-tier").forEach((d) => {
+          let hit = 0;
+          d.querySelectorAll(".dict-item").forEach((it) => { const ok = !s || it.dataset.k.includes(s); it.hidden = !ok; hit += ok; });
+          d.hidden = !hit;
+          d.open = s ? hit > 0 : +d.dataset.tier <= 2;
+          any = any || hit > 0;
+        });
+        app.querySelector(".dict-none").hidden = any;
+      });
+    },
   });
+  T.chip(() => `<a class="chip" href="#dictionary" ${T.state.page === "dictionary" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--accent)"></span>Dictionary <small>key terms</small></a>`);
 })();

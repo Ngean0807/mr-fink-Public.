@@ -25,6 +25,8 @@
     "EDGAR is re-read on a schedule; the page updates itself when a manager or company files.": "האתר בודק את מאגר הדיווחים של ה-SEC כל כמה דקות, והעמוד מתעדכן לבד כשמנהלת השקעות או חברה מדווחות.",
     "A saved copy of the data. The hosted version updates itself from EDGAR.": "עותק שמור של הנתונים. הגרסה שבאתר מתעדכנת לבד מה-SEC.",
     "Watchlist": "רשימת מעקב",
+    "Dictionary": "מילון",
+    "key terms": "מונחי יסוד",
     "Emerging": "צומחות",
     "ETFs": "קרנות סל",
     "iShares · Vanguard · SPDR": "iShares · Vanguard · SPDR",
