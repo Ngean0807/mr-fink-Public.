@@ -139,7 +139,6 @@
     $("pf-follow")?.addEventListener("click", () => { let k = 0; pf.forEach((x) => { if (!T.isWatched(x.t) && T.secByTicker(x.t)) { T.toggleWatch(x.t); k++; } }); T.toast(k ? `${k} companies added to your watchlist` : "Already following every company Trintel covers"); });
   }
   T.page("portfolio", { match: (h) => h === "portfolio", render: portfolioPage });
-  T.chip(() => `<a class="chip" href="#portfolio" ${T.state.page === "portfolio" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--accent)"></span>My portfolio <small>X-ray</small></a>`);
 
   // ---------- 1. My day: what changed for the companies I follow or own ----------
   function todayPage(app) {
@@ -200,7 +199,6 @@
     </div>`;
   }
   T.page("today", { match: (h) => h === "today", render: todayPage });
-  T.chip(() => `<a class="chip chip-today" href="#today" ${T.state.page === "today" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--pos-line)"></span>My day</a>`, true);
 
   // ---------- 9. Signals, with every signal's score since the day it was issued (pipeline/signals.py) ----------
   const SIG = {
@@ -244,7 +242,6 @@
     </div>`;
   }
   T.page("signals", { match: (h) => h === "signals", render: signalsPage });
-  T.chip(() => `<a class="chip" href="#signals" ${T.state.page === "signals" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--neg-line)"></span>Signals <small>with track record</small></a>`);
 
   // ---------- 5. Famous investors and activists (pipeline/gurus.py) ----------
   let guruOpen = null;
@@ -309,7 +306,6 @@
     app.querySelectorAll("tr[data-href]").forEach((tr) => tr.addEventListener("click", (e) => { if (!e.target.closest("a")) location.hash = tr.dataset.href.slice(1); }));
   }
   T.page("gurus", { match: (h) => h === "gurus" || h.startsWith("gurus/"), onRoute: (h) => { guruOpen = h.startsWith("gurus/") ? h.slice(6) : null; }, render: gurusPage });
-  T.chip(() => `<a class="chip" href="#gurus" ${T.state.page === "gurus" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--c-gold)"></span>Famous investors <small>& activists</small></a>`);
   T.company((s) => {
     const g = data("gurus", ["gurus", "company"]);
     if (!g) return "";
@@ -364,7 +360,6 @@
     app.querySelectorAll("[data-cur]").forEach((b) => b.addEventListener("click", () => { ilsOn = b.dataset.cur === "ils"; try { localStorage.setItem("mrfink.ils", ilsOn ? "1" : "0"); } catch (e) { /* storage unavailable */ } T.render(); }));
   }
   T.page("israel", { match: (h) => h === "israel", render: israelPage });
-  T.chip(() => `<a class="chip" href="#israel" ${T.state.page === "israel" ? 'aria-current="page"' : ""}><span class="sw il-sw"></span>Israel <small>on Wall Street</small></a>`);
 
   // ---------- 7. The weekly digest (pipeline/digest.py; sent by the push server on Friday evening) ----------
   let digestWeek = null, tgInfo;
@@ -418,7 +413,6 @@
     </div>`;
   }
   T.page("digest", { match: (h) => h === "digest" || h.startsWith("digest/"), onRoute: (h) => { digestWeek = h.startsWith("digest/") ? h.slice(7) : null; }, render: digestPage });
-  T.chip(() => `<a class="chip" href="#digest" ${T.state.page === "digest" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--warn)"></span>Weekly digest</a>`);
 
   // ---------- 6. Ask Trintel: questions in Hebrew or English, answered by Claude from the data (worker/src/ask.js) ----------
   const askLog = [];  // this visit's questions and answers
@@ -461,9 +455,10 @@
     form.addEventListener("submit", (e) => { e.preventDefault(); send($("ask-q").value); });
     $("ask-q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send($("ask-q").value); } });
     app.querySelectorAll("[data-ex]").forEach((b) => b.addEventListener("click", () => send(b.dataset.ex)));
+    const typed = T.takeAsk();  // asked from the search box
+    if (typed) send(typed);
   }
   T.page("ask", { match: (h) => h === "ask", render: askPage });
-  T.chip(() => `<a class="chip" href="#ask" ${T.state.page === "ask" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--accent)"></span>Ask <small>in Hebrew or English</small></a>`, true);
 
   // ---------- 10. Pro tools: proxy votes (pipeline/votes.py), CSV for spreadsheets and the data API ----------
   const VOTE = { FOR: "For", AGAINST: "Against", WITHHOLD: "Withheld", ABSTAIN: "Abstained" };
@@ -489,7 +484,6 @@
     </div>`;
   }
   T.page("votes", { match: (h) => h === "votes", render: votesPage });
-  T.chip(() => `<a class="chip" href="#votes" ${T.state.page === "votes" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--c-purple)"></span>Votes <small>proxy voting</small></a>`);
   const coVotes = {};
   T.company((s) => {
     const t = s.ticker;
@@ -549,7 +543,6 @@
     app.querySelectorAll("[data-copy]").forEach((c) => c.addEventListener("click", () => { navigator.clipboard?.writeText(c.dataset.copy).then(() => T.toast("Formula copied"), () => {}); }));
   }
   T.page("api", { match: (h) => h === "api", render: apiPage });
-  T.chip(() => `<a class="chip" href="#api" ${T.state.page === "api" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--muted)"></span>Data <small>CSV · API</small></a>`);
 
   // ---------- 2. Daily: State Street's SPDR funds, day by day (pipeline/daily.py) ----------
   const kindOf = (x) => (x.add ? "Added to the fund" : x.drop ? "Removed from the fund" : "Weight changed");
@@ -592,7 +585,6 @@
     </div>`;
   }
   T.page("daily", { match: (h) => h === "daily", render: dailyPage });
-  T.chip(() => `<a class="chip" href="#daily" ${T.state.page === "daily" ? 'aria-current="page"' : ""}><span class="sw" style="background:var(--ss)"></span>Daily <small>SPDR trades</small></a>`);
   T.company((s) => {
     const d = data("daily", ["daily", "company"]);
     const rows = d && d.byTicker && d.byTicker[s.ticker];
