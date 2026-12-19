@@ -30,6 +30,8 @@ def should_deploy(new: dict, live: dict, event: str = "", now: datetime | None =
     now = now or datetime.now(timezone.utc)
     if event == "push":  # new code
         return True
+    if new.get("commit") and live.get("commit") != new.get("commit"):
+        return True  # new code that the push run did not get to publish (a refresh cancelled it)
     if not live or live.get("fingerprint") != new.get("fingerprint") or live.get("latest") != new.get("latest"):
         return True  # a new filing, or the live site could not be read
     if (live.get("warnings") or 0) != (new.get("warnings") or 0):

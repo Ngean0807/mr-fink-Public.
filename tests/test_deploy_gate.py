@@ -27,6 +27,13 @@ class DeployGateTest(unittest.TestCase):
         self.assertFalse(should_deploy(NEW, live(20, CLOSED), "schedule", CLOSED))
         self.assertTrue(should_deploy(NEW, live(31, CLOSED), "schedule", CLOSED))
 
+    def test_new_commit_deploys_even_from_a_scheduled_run(self):
+        new = {**NEW, "commit": "f7558a44cecf"}
+        self.assertTrue(should_deploy(new, live(1, CLOSED, commit="b9578b07290a"), "schedule", CLOSED))
+        self.assertTrue(should_deploy(new, live(1, CLOSED), "schedule", CLOSED))  # live copy from before this field
+        self.assertFalse(should_deploy(new, live(1, CLOSED, commit="f7558a44cecf"), "schedule", CLOSED))
+
 
 if __name__ == "__main__":
     unittest.main()
+

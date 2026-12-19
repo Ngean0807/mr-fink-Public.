@@ -726,7 +726,7 @@ def main() -> None:
             backtest.main()
     except Exception as e:
         print(f"Backtest skipped: {e}")
-    STATUS.write_text(json.dumps({"warnings": len(warnings), "checkedAt": now, "fingerprint": fingerprint, "latest": latest, "latestFiling": feed_events[0]["accepted"] if feed_events else None, "quotesAsOf": quote_data["asOf"]}))
+    STATUS.write_text(json.dumps({"warnings": len(warnings), "checkedAt": now, "fingerprint": fingerprint, "latest": latest, "latestFiling": feed_events[0]["accepted"] if feed_events else None, "quotesAsOf": quote_data["asOf"], "commit": os.environ.get("GITHUB_SHA", "")[:12]}))
     print(f"Wrote {OUT} ({OUT.stat().st_size/1024:,.0f} KB) in {time.time()-t0:,.0f}s")
 
 
