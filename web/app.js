@@ -846,7 +846,11 @@
       box.innerHTML = (r.length
         ? r.map(({ s, held }, i) => `<a href="${s.href || `#t-${slugOf(s.ticker)}`}" role="option" aria-selected="${i === sel}">${s.href ? `<span class="tk" style="background:${mColor(s.manager)}">${esc(s.ticker)}</span>` : tkChip(s)}<span class="nm">${esc(niceName(s.name))}</span><span class="muted">${held > 0 ? usd(held) + " held" : held === -2 ? "ETF" : ""}</span></a>`).join("")
         : ask || dh.length ? "" : `<div class="empty">No holding matches “${esc(q.value)}”. Trintel covers the Big Three’s largest company holdings.</div>`)
-        + (ask ? askRow(r.length) : "") + dh.map(dictRow).join("");
+        + (ask ? askRow(r.length) : "");
+      // A dictionary match leads the list, so many matching stocks cannot push it out of view.
+      if (dh.length) box.insertAdjacentHTML("afterbegin", dh.map(dictRow).join(""));
+      // On a phone the list spans the screen, under the search box.
+      box.style.top = matchMedia("(max-width: 700px)").matches ? Math.round(q.getBoundingClientRect().bottom + 6) + "px" : "";
       box.hidden = false;
       q.setAttribute("aria-expanded", "true");
     }
