@@ -157,8 +157,6 @@
       "XBRL", "הפורמט הממוחשב שבו חברות מגישות את הדוחות הכספיים. Trintel קורא ממנו הכנסות, רווח ומספר מניות."],
     [5, "ADR", "A certificate that lets the shares of a foreign company trade in the United States.",
       "ADR", "תעודה שמאפשרת למניות של חברה זרה להיסחר בארצות הברית."],
-    [5, "USD/ILS rate", "How many shekels one dollar buys. Trintel uses it to show Israeli companies in shekels.",
-      "שער דולר-שקל", "כמה שקלים שווה דולר אחד. Trintel משתמש בו כדי להציג חברות ישראליות בשקלים."],
     [5, "Concentration", "How much of a portfolio sits in its largest holdings, often the top 10.",
       "ריכוזיות", "כמה מהתיק מושקע באחזקות הגדולות ביותר, בדרך כלל עשר הגדולות."],
   ];
@@ -188,11 +186,15 @@
     </div>
   </div>`;
 
+  // Shared with the rest of the site: a dotted term anywhere opens its definition from here.
+  window.MRFINK_DICT = { TERMS, he };
   // Its own page (#dictionary): the Dictionary section in the top and bottom bars.
   const T = window.TRINTEL;
   if (!T) return;
+  let dictQ = "";  // #dictionary/<term>: opens the page already searched (from the search box and the term popups)
   T.page("dictionary", {
-    match: (h) => h === "dictionary",
+    match: (h) => h === "dictionary" || h.startsWith("dictionary/"),
+    onRoute: (h) => { dictQ = h.startsWith("dictionary/") ? decodeURIComponent(h.slice(11)) : ""; },
     render(app) {
       app.innerHTML = body();
       // Search: show matching terms in every tier and open the tiers that have one.
@@ -211,6 +213,7 @@
         });
         app.querySelector(".dict-none").hidden = any;
       });
+      if (dictQ) { q.value = dictQ; q.dispatchEvent(new Event("input")); }
     },
   });
 })();
