@@ -20,6 +20,9 @@
   let status = null;
   const state = {
     cmp: (() => { try { return localStorage.getItem("mrfink.cmp") === "1"; } catch (e) { return false; } })(),
+    // Tables: "simple" (five columns, the executive view) or "full" (every column), one switch for the whole site.
+    density: (() => { try { return localStorage.getItem("mrfink.density") === "full" ? "full" : "simple"; } catch (e) { return "simple"; } })(),
+    homeAll: false,
     view: "big3", page: "home", slug: null, range: "5Y", pxRange: "1D", homeMode: "combined", coMode: "price",
     tab: "overview", sort: { key: "rank", dir: 1 }, filter: "", feedTab: "all", feedMore: false, movers: "bought",
     em: { pmin: 2, pmax: 30, mcapMin: 0, mcap: 3e9, pattern: "all", hideDeals: true, hideThin: true, allThree: false, insidersBuying: false, sector: "", sort: "stakeChangeYoY", dir: -1, limit: 100 },
@@ -723,14 +726,29 @@
     return Object.keys(WORLDS).find((w) => WORLDS[w].some(([k]) => k === page)) || (page === "dictionary" ? "dictionary" : null);
   }
   function subNav(world) {
-    if (world === "home") return VIEWS.map((id) => `<a class="sub" href="#${id}" ${state.page === "home" && state.view === id ? 'aria-current="page"' : ""}>${MGR_NAME[id]}<small class="chip-chg" data-live="dayv" data-t="${id}">${liveVal("dayv", id)}</small></a>`).join("");
+    if (world === "home") return "";  // the manager picker is inside the home screen (mgrPicker)
     return (WORLDS[world] || []).filter(([k]) => pageExists(k)).map(([k, h, l]) => `<a class="sub" href="${h}" ${state.page === k ? 'aria-current="page"' : ""}>${l}</a>`).join("");
+  }
+  /** The manager picker, the same row on Home and Analysis: one choice of manager for the whole site. */
+  function mgrPicker(active, hrefOf, compareHref) {
+    return `<nav class="mgr-pick" aria-label="Manager">${VIEWS.map((id) => `<a class="mp" href="${hrefOf(id)}" ${active === id ? 'aria-current="page"' : ""}>${id === "big3" ? "" : dot(id)}<span>${MGR_NAME[id]}</span><small class="chip-chg" data-live="dayv" data-t="${id}">${liveVal("dayv", id)}</small></a>`).join("")}${compareHref ? `<a class="mp mp-cmp" href="${compareHref}">Compare</a>` : ""}</nav>`;
+  }
+  /** Simple / Full: one switch for every table, remembered between visits. */
+  const densityToggle = () => `<div class="toggles density" role="group" aria-label="Table detail">${[["simple", "Simple"], ["full", "Full"]].map(([k, l]) => `<button type="button" class="chip" data-density="${k}" aria-pressed="${state.density === k}">${l}</button>`).join("")}</div>`;
+  function wireDensity(root) {
+    root.querySelectorAll("[data-density]").forEach((b) => b.addEventListener("click", () => {
+      if (state.density === b.dataset.density) return;
+      state.density = b.dataset.density;
+      try { localStorage.setItem("mrfink.density", state.density); } catch (e) { /* storage unavailable */ }
+      render();
+    }));
   }
   function renderNav() {
     const w = worldOf(state.page);
     document.querySelectorAll("#tabbar [data-tb], #worlds [data-tb]").forEach((x) => {
       const items = (WORLDS[x.dataset.tb] || []).filter(([k]) => pageExists(k));
       if (items.length) x.setAttribute("href", items[0][1]);  // a section opens on its first page that exists
+      else if (x.dataset.tb === "home") x.setAttribute("href", `#${state.view}`);  // home opens on the manager last chosen
       if (x.dataset.tb === w) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
     });
     const html = state.page === "company" ? "" : subNav(w);
@@ -832,24 +850,59 @@
     if (!live13f(state.view)) return "";
     return `<div class="figure f13"><span class="f13-label">At today’s prices</span><span data-live="mtm13f" data-t="">${mtm13f()}</span></div>${liveNote(v, false)}`;
   }
-  function heroFigure(v, t0, t1, lastFiled) {
+  function heroFigure(v, t0, t1) {
     const id = state.view, a = aumOf(id);
-    const delta = `<p class="figure-delta ${t1 >= t0 ? "txt-up" : "txt-down"}">${esc(rangeSentence(t0, t1))}</p>`;
-    const held = `<p class="figure-note">${esc(`Holdings as of ${dateL(D.meta.latest)}, as last filed on ${dateL(lastFiled)}.`)}</p>`;
-    const cta = `<div class="cta"><button type="button" class="btn btn-primary" data-scroll="hold-h">View holdings</button><button type="button" class="btn" data-scroll="cmp-h">Compare managers</button></div>`;
     if (!a) {
       return `<p class="hero-sub">${esc(`Holdings of U.S.-listed stocks reported on Form 13F, across ${v.positions.toLocaleString("en-US")} securities.`)}</p>
-          <div class="figure"><span class="figure-value">${longUnits(usd(t1))}</span></div>${delta}${cta}${held}${mtmLine(v)}`;
+          <div class="figure"><span class="figure-value">${longUnits(usd(t1))}</span></div><p class="figure-delta ${t1 >= t0 ? "txt-up" : "txt-down"}">${esc(rangeSentence(t0, t1))}</p>`;
     }
     const L = (kind, tag = "span", cls = "", long = false) => `<${tag}${cls ? ` class="${cls}"` : ""} data-live="${kind}" data-t="${id}"${long ? " data-long" : ""}>${long ? longUnits(liveVal(kind, id)) : liveVal(kind, id)}</${tag}>`;
     return `<p class="hero-sub">Total assets under management, valued at today’s prices.</p>
-          <div class="figure">${L("aum", "span", "figure-value", true)}${L("aumchg")}</div>
-          ${cta}
-          <div class="figure f13"><span class="f13-label">U.S.-listed stocks reported on Form 13F</span>${L("b13f", "b", "f13-value")}${L("b13fpct", "span", "muted")}${L("b13fchg")}</div>
-          <div class="figure f13"><span class="f13-label">At quarter-end prices</span><b class="f13-value">${usd(t1)}</b>${pill(t1 / t0 - 1)}<span class="muted">${rangeLabel()}</span></div>
-          ${held}
-          ${liveNote(v, true)}
-          <p class="figure-note">Form 13F covers only U.S.-listed stocks. Bonds, non-U.S. stocks, cash and private funds are not included. The chart and tables below are drawn from Form 13F.</p>`;
+          <div class="figure">${L("aum", "span", "figure-value", true)}${L("aumchg")}</div>`;
+  }
+  /** Everything behind the home figures, on request (ⓘ): how each number is built, the reports, the sources. */
+  function homeInfo(v, s, t0, t1, lastFiled) {
+    const id = state.view, a = aumOf(id), n = D.meta.periods.length;
+    const nd = nextDeadline();
+    const L = (kind) => `<span data-live="${kind}" data-t="${id}">${liveVal(kind, id)}</span>`;
+    const aumBlock = a ? `<div class="info-block"><h3>Money managed</h3>
+        <p class="note">${id === "big3" ? "Everything the three invest for clients: stocks, bonds, cash and more." : `Everything ${esc(MGR_NAME[id])} invests for clients: stocks, bonds, cash and more.`}</p>
+        <dl class="kv plain">
+          <div><dt>Total today</dt><dd><b>${L("aum")}</b></dd></div>
+          <div><dt>Change today</dt><dd>${L("dayv")}</dd></div>
+          <div><dt>Share in U.S. stocks</dt><dd>${L("b13fshare")}</dd></div>
+          <div><dt>Last reported:</dt><dd>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener" title="${esc(a.source || "")}">${usd(a.value)}</a>` : usd(a.value)}</dd></div>
+        </dl>
+        <p class="note">Today’s total adds the move in its stocks since then; bonds and cash stay at the reported value.</p></div>` : "";
+    return `<details class="info" id="home-info">
+      <summary><span class="info-i" aria-hidden="true">i</span>About these numbers</summary>
+      <div class="info-body">
+        ${aumBlock}
+        <div class="info-block"><h3>U.S. stock portfolio</h3>
+          <p class="note">The U.S.-listed stocks in the quarterly 13F report. The chart and table on this page show this portfolio.</p>
+          <dl class="kv plain">
+            <div><dt>Value today</dt><dd><b>${L("b13f")}</b></dd></div>
+            <div><dt>Value on ${dateL(D.meta.latest)}</dt><dd>${usd(s.total)}</dd></div>
+            <div><dt>Change since then</dt><dd>${L("b13fchg")}</dd></div>
+            <div><dt>Change in ${qlabel(D.meta.latest)}</dt><dd>${signed(s.total / v.totals[n - 2] - 1)}</dd></div>
+          </dl>
+          <p class="note">${L("covnote")}</p>
+          <div class="bridge"><span>Top ${D.meta.topN}, last quarter:</span><span>net buying <b class="${s.flow >= 0 ? "txt-up" : "txt-down"}">${usdS(s.flow)}</b></span><span>price moves <b class="${s.move >= 0 ? "txt-up" : "txt-down"}">${usdS(s.move)}</b></span><span>${s.added} added, ${s.trimmed} trimmed</span></div>
+          <div class="bridge"><span>Top ${D.meta.topN} at today’s prices:</span><span data-live="mtm" data-t="">${mtm()}</span></div>
+          ${mtmLine(v)}
+        </div>
+        <div class="info-block"><h3>Reports</h3>
+          <dl class="kv plain">
+            <div><dt>Holdings as of</dt><dd>${dateL(D.meta.latest)}</dd></div>
+            <div><dt>Filed on</dt><dd>${dateL(lastFiled)}</dd></div>
+            <div><dt>Next report (${qlabel(nd.period)})</dt><dd>${dateL(nd.due)}</dd></div>
+            <div><dt>Securities held</dt><dd>${v.positions.toLocaleString("en-US")}</dd></div>
+          </dl>
+          <p class="note">Form 13F covers only U.S.-listed stocks. Bonds, non-U.S. stocks, cash and private funds are not included. The chart and tables below are drawn from Form 13F.</p>
+        </div>
+        <div class="info-block wide"><h3>About this data</h3>${aboutList()}</div>
+      </div>
+    </details>`;
   }
   // ---------- rail cards ----------
   function feedTitle(e) {
@@ -1041,89 +1094,55 @@
     const toggles = state.view === "big3"
       ? `<div class="toggles" role="group" aria-label="Chart series">${[["combined", "Combined"], ["managers", "By manager"]].map(([k, l]) => `<button type="button" class="chip" data-home-mode="${k}" aria-pressed="${state.homeMode === k}">${l}</button>`).join("")}</div>`
       : "";
-    const movers = v.rows.filter((r) => r.qoq && (state.movers === "bought" ? r.qoq.trade > 0 : r.qoq.trade < 0))
-      .sort((a, b) => (state.movers === "bought" ? b.qoq.trade - a.qoq.trade : a.qoq.trade - b.qoq.trade)).slice(0, 6);
+    // Three things to know: the largest buy and sale, where the buying went, how concentrated the book is.
+    const bf = briefFacts(v, state.view);
+    const things = [bf.buysell, bf.sectors, bf.top10, bf.portfolio].filter(Boolean).slice(0, 3);
+    const simple = state.density === "simple";
+    const kpis = [
+      ["U.S. stock portfolio", `<b>${KV("b13f")}</b>`, "Form 13F, at today’s prices"],
+      ["Typical stake", pct(s.median, 1, false), `in a top‑${D.meta.topN} company`],
+      [`Net buying, top ${D.meta.topN}`, `<span class="${s.flow >= 0 ? "txt-up" : "txt-down"}">${usdS(s.flow)}</span>`, qlabel(D.meta.latest)],
+      [`Next report (${qlabel(nd.period)})`, dateL(nd.due), daysToDue > 0 ? `in ${daysToDue} days` : "due now, watching EDGAR"],
+    ];
 
     $("app").innerHTML = `
       <div class="main">
         <div class="panel hero-panel">
         <div class="hero">
-          <nav class="crumbs" aria-label="Breadcrumb"><a href="#big3">Managers</a><span aria-hidden="true">›</span><span>${esc(MGR_NAME[state.view])}</span></nav>
+          ${mgrPicker(state.view, (id) => `#${id}`, "#analytics/big3/managers")}
           <h1>${state.view === "big3" ? "BlackRock, Vanguard and State Street" : esc(v.name)}</h1>
-          ${heroFigure(v, t0, t1, lastFiled)}
+          ${heroFigure(v, t0, t1)}
         </div>
+        <div class="kpis home-kpis">${kpis.map(([l, val, sub]) => `<div class="kpi"><span class="kl">${l}</span><span class="kv2">${val}</span><span class="ks">${sub}</span></div>`).join("")}</div>
+        </div>
+        ${seasonBanner(v)}
+        ${v.early && state.early ? earlySection(v) : ""}
+        <section class="section things" aria-labelledby="things-h">
+          <div class="section-head"><div><h2 id="things-h">3 things to know</h2><p class="note">${qlabel(D.meta.latest)} 13F · ${esc(MGR_NAME[state.view])}</p></div><a class="linkbtn" href="#analytics/${state.view}">Full brief</a></div>
+          <ul class="brief">${things.join("")}</ul>
+        </section>
+        <div class="panel chart-panel">
         <div class="chart-block">
           ${rangeBar(toggles)}
           ${state.view === "big3" && state.homeMode === "managers" ? `<div class="legend">${MGRS.map((id) => `<span><i style="background:${mColor(id)}"></i>${MGR_NAME[id]}</span>`).join("")}</div>` : ""}
           <div class="chart" id="home-chart"></div>
-          <div class="bridge"><span>Top ${D.meta.topN}, last quarter:</span><span>net buying <b class="${s.flow >= 0 ? "txt-up" : "txt-down"}">${usdS(s.flow)}</b></span><span>price moves <b class="${s.move >= 0 ? "txt-up" : "txt-down"}">${usdS(s.move)}</b></span><span>${s.added} added, ${s.trimmed} trimmed</span></div>
-          <div class="bridge"><span>Top ${D.meta.topN} at today’s prices:</span><span data-live="mtm" data-t="">${mtm()}</span></div>
         </div>
-        </div>
-        ${seasonBanner(v)}
-        ${v.early && state.early ? earlySection(v) : ""}
-        <div class="tiles">
-          <section class="tile"><h2>Securities held</h2><p class="tile-value">${v.positions.toLocaleString("en-US")}</p><p class="tile-text">Stocks and funds in the latest Form 13F.</p></section>
-          <section class="tile"><h2>Top ${D.meta.topN} companies</h2><p class="tile-value">${KV("topshare")}</p><p class="tile-text">The share of the portfolio held in the ${D.meta.topN} largest company positions.</p></section>
-          <section class="tile"><h2>Typical stake</h2><p class="tile-value">${pct(s.median, 1, false)}</p><p class="tile-text">${state.view === "big3" ? `The typical share of a top‑${D.meta.topN} company that the three firms own together.` : `The typical share of a top‑${D.meta.topN} company that ${esc(MGR_NAME[state.view])} owns.`}</p></section>
         </div>
         <section class="section" aria-labelledby="hold-h">
           <div class="section-head">
-            <div><h2 id="hold-h">Top ${D.meta.topN} company holdings</h2><p class="note">Operating companies only (ETFs and funds excluded), ranked by market value on ${dateL(D.meta.latest)}</p></div>
-            <div class="tools"><label class="filter"><span class="sr">Filter holdings</span><input id="filter" type="search" placeholder="Filter by ticker, name, sector" value="${esc(state.filter)}"></label><span class="count" id="count"></span>${exportBtn("export-home")}</div>
+            <div><h2 id="hold-h">${simple && !state.homeAll ? "Top 10 company holdings" : `Top ${D.meta.topN} company holdings`}</h2><p class="note">Operating companies only (ETFs and funds excluded), ranked by market value on ${dateL(D.meta.latest)}</p></div>
+            <div class="tools">${densityToggle()}${simple ? "" : `<label class="filter"><span class="sr">Filter holdings</span><input id="filter" type="search" placeholder="Filter by ticker, name, sector" value="${esc(state.filter)}"></label><span class="count" id="count"></span>`}${exportBtn("export-home")}</div>
           </div>
-          <div class="tabs" role="group" aria-label="Table view">${[["overview", "Overview"], ["analytics", "Analytics"], ["fundamentals", "Fundamentals"]].map(([k, l]) => `<button type="button" class="tab" data-tab="${k}" aria-pressed="${state.tab === k}">${l}</button>`).join("")}</div>
+          ${simple ? "" : `<div class="tabs" role="group" aria-label="Table view">${[["overview", "Overview"], ["analytics", "Analytics"], ["fundamentals", "Fundamentals"]].map(([k, l]) => `<button type="button" class="tab" data-tab="${k}" aria-pressed="${state.tab === k}">${l}</button>`).join("")}</div>`}
           <div class="table-scroll"><table class="tbl" id="tbl"></table></div>
+          ${simple ? `<button type="button" class="more" id="home-all">${state.homeAll ? "Show top 10" : `Show all ${v.rows.length}`}</button>` : ""}
           <p class="foot" id="foot"></p>
         </section>
-        ${aboutSection()}
+        ${homeInfo(v, s, t0, t1, lastFiled)}
       </div>
-      <aside class="rail" aria-label="Highlights">
+      <aside class="rail" aria-label="Latest">
         ${feedCard()}
         ${marketNewsCard()}
-        ${aumOf(state.view) ? `<section class="card" aria-labelledby="ks-aum-h">
-          <div class="card-head"><h2 id="ks-aum-h">Money managed</h2></div>
-          <p class="card-sub">${state.view === "big3" ? "Everything the three invest for clients: stocks, bonds, cash and more." : `Everything ${esc(MGR_NAME[state.view])} invests for clients: stocks, bonds, cash and more.`}</p>
-          <dl class="kv plain">
-            <div><dt>Total today</dt><dd><b>${KV("aum")}</b></dd></div>
-            <div><dt>Change today</dt><dd>${KV("dayv")}</dd></div>
-            <div><dt>Share in U.S. stocks</dt><dd>${KV("b13fshare")}</dd></div>
-          </dl>
-          <p class="foot card-foot"><span>Last reported:</span> ${aumOf(state.view).url ? `<a href="${esc(aumOf(state.view).url)}" target="_blank" rel="noopener" title="${esc(aumOf(state.view).source || "")}">${usd(aumOf(state.view).value)}</a>` : usd(aumOf(state.view).value)}</p>
-          <p class="foot card-foot">Today’s total adds the move in its stocks since then; bonds and cash stay at the reported value.</p>
-        </section>` : ""}
-        <section class="card" aria-labelledby="ks-h">
-          <div class="card-head"><h2 id="ks-h">U.S. stock portfolio</h2></div>
-          <p class="card-sub">The U.S.-listed stocks in the quarterly 13F report. The chart and table on this page show this portfolio.</p>
-          <dl class="kv plain">
-            <div><dt>Value today</dt><dd><b>${KV("b13f")}</b></dd></div>
-            <div><dt>Value on ${dateL(D.meta.latest)}</dt><dd>${usd(s.total)}</dd></div>
-            <div><dt>Change since then</dt><dd><span data-live="b13fchg" data-t="${state.view}">${liveVal("b13fchg", state.view)}</span></dd></div>
-            <div><dt>Change in ${qlabel(D.meta.latest)}</dt><dd>${signed(s.total / v.totals[n - 2] - 1)}</dd></div>
-          </dl>
-          <p class="foot card-foot">${KV("covnote")}</p>
-        </section>
-        <section class="card" aria-labelledby="ks-rep-h">
-          <div class="card-head"><h2 id="ks-rep-h">Reports</h2></div>
-          <dl class="kv plain">
-            <div><dt>Holdings as of</dt><dd>${dateL(D.meta.latest)}</dd></div>
-            <div><dt>Filed on</dt><dd>${dateL(lastFiled)}</dd></div>
-            <div><dt>Next report (${qlabel(nd.period)})</dt><dd>${daysToDue > 0 ? `${dateL(nd.due)}, in ${daysToDue} days` : "due now, watching EDGAR"}</dd></div>
-          </dl>
-        </section>
-        <section class="card" aria-labelledby="mv-h">
-          <div class="card-head"><h2 id="mv-h">Biggest moves last quarter</h2><span class="feed-meta">${v.moves ? `all ${v.positions.toLocaleString("en-US")} securities` : `top ${D.meta.topN}`}</span></div>
-          <div class="tabs" role="group" aria-label="Direction">${[["bought", "Bought"], ["sold", "Sold"]].map(([k, l]) => `<button type="button" class="tab" data-movers="${k}" aria-pressed="${state.movers === k}">${l}</button>`).join("")}</div>
-          <div class="list">${v.moves ? wholeBookMoves(v) : movers.map((r) => { const c = sec(r.cusip); return `<a href="#t-${slugOf(c.ticker)}">${tkChip(c)}<span class="nm"><b>${esc(niceName(c.name))}</b><small>${numS(r.qoq.dShares)} shares</small></span><span class="rt"><b class="${r.qoq.trade >= 0 ? "txt-up" : "txt-down"}">${usdS(r.qoq.trade)}</b>${pill(r.qoq.dSharesPct, { sm: true })}</span></a>`; }).join("") || '<div class="item"><span></span><span class="nm"><small>None this quarter.</small></span><span></span></div>'}</div>
-          <p class="foot mv-gone">Net flow = change in shares × quarter-end price. Splits are adjusted, listing changes and spin-offs are netted into one line, shares received in a stock merger or spin-off are not counted as buying, and companies that left every Big Three book (acquired, delisted) are not counted as sales.</p>
-          ${v.moves && (state.movers === "sold" ? notSold(v.moves) : notBought(v.moves)) ? `<p class="foot mv-gone">${state.movers === "sold" ? notSold(v.moves) : notBought(v.moves)}</p>` : ""}
-          ${v.moves ? `<button type="button" class="more" data-moves-more>${state.movesMore ? "Show fewer" : `Show top ${v.moves[state.movers].length}`}</button>` : ""}
-        </section>
-        <section class="card" aria-labelledby="cmp-h">
-          <div class="card-head"><h2 id="cmp-h">Compare managers</h2></div>
-          <div class="list">${MGRS.map((id) => { const t = D.views[id].totals; return `<a href="#${id}">${dot(id)}<span class="nm"><b>${MGR_NAME[id]}</b><small>${D.views[id].positions.toLocaleString("en-US")} securities</small></span><span class="rt"><b data-live="b13f" data-t="${id}">${liveVal("b13f", id)}</b><span data-live="b13fchg" data-t="${id}">${liveVal("b13fchg", id)}</span></span></a>`; }).join("")}</div>
-          <p class="foot">13F value at today’s prices, change since ${dateL(D.meta.latest)}.</p>
-        </section>
       </aside>`;
 
     const dates = per.slice(i0);
@@ -1135,9 +1154,8 @@
 
     const app = $("app");
     wireCommon(app);
+    wireDensity(app);
     app.querySelectorAll("[data-home-mode]").forEach((b) => b.addEventListener("click", () => { state.homeMode = b.dataset.homeMode; render(); }));
-    app.querySelectorAll("[data-movers]").forEach((b) => b.addEventListener("click", () => { state.movers = b.dataset.movers; render(); }));
-    app.querySelector("[data-moves-more]")?.addEventListener("click", () => { state.movesMore = !state.movesMore; render(); });
     app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
       state.tab = b.dataset.tab;
       state.sort = { key: "rank", dir: 1 };
@@ -1145,7 +1163,8 @@
       try { localStorage.setItem("mrfink.tab", state.tab); } catch (e) { /* storage unavailable */ }
       renderTable();
     }));
-    $("filter").addEventListener("input", (e) => { state.filter = e.target.value; renderTable(); });
+    $("filter")?.addEventListener("input", (e) => { state.filter = e.target.value; renderTable(); });
+    $("home-all")?.addEventListener("click", () => { state.homeAll = !state.homeAll; render(); if (!state.homeAll) $("hold-h")?.scrollIntoView({ block: "start" }); });
     $("export-home").addEventListener("click", exportHome);
     $("toggle-early")?.addEventListener("click", () => { state.early = !state.early; render(); if (state.early) $("early-h")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
   }
@@ -1175,6 +1194,27 @@
       } },
       { key: "value", label: "Value today", get: (r) => heldNow(sec(r.cusip).ticker, r.shares) || r.value, render: (r) => `<b class="v">${live("val", sec(r.cusip).ticker, r.shares)}</b>` },
     ];
+    if (state.density === "simple") {
+      // Five columns: company (price and today's move under the name), value, weight, stake, the quarter's move in dollars.
+      const tk = (r) => sec(r.cusip).ticker;
+      const maxW = Math.max(...view().rows.map((r) => r.value));
+      return [
+        { key: "ticker", label: "Company", cls: "l c-co", get: (r) => tk(r), render: (r) => {
+          const s = sec(r.cusip);
+          return `<a class="co" href="#t-${slugOf(s.ticker)}">${tkChip(s)}<span class="co-nm"><b>${esc(niceName(s.name))}</b><small class="px-line">${live("px", s.ticker)} ${live("pill", s.ticker)}</small></span></a>`;
+        } },
+        { key: "now", label: "Value today", cls: "c-val", get: (r) => heldNow(tk(r), r.shares) || r.value, render: (r) => `<b class="v">${live("val", tk(r), r.shares)}</b>` },
+        { key: "weight", label: "% of book", cls: "hide-sm", get: (r) => r.value / total, render: (r) => `${pct(r.value / total, 2, false)}<span class="wbar"><i style="width:${(r.value / maxW) * 100}%"></i></span>` },
+        { key: "own", label: big3 ? "Combined stake" : "Stake", cls: "c-own", get: (r) => r.ownership, render: (r) => `<span class="cell-l">${big3 ? "Combined stake" : "Stake"}</span> ${r.ownership == null ? '<span class="na">n/a</span>' : pct(r.ownership, 1, false)}` },
+        { key: "flow", label: "Last quarter", cls: "c-q", get: (r) => r.qoq && r.qoq.trade, render: (r) => {
+          if (!r.qoq) return "—";
+          if (r.qoq.status === "new") return '<span class="act new">New</span>';
+          const t = r.qoq.trade;
+          if (Math.abs(t) < 5e5) return '<span class="muted">Unchanged</span>';
+          return `<span class="qmove ${t > 0 ? "txt-up" : "txt-down"}"><small>${t > 0 ? "Bought" : "Sold"}</small> <b>${usdS(t)}</b></span>`;
+        } },
+      ];
+    }
     if (state.tab === "overview") {
       const tk = (r) => sec(r.cusip).ticker;
       head[2] = { key: "value", label: "Value", get: (r) => r.value, render: (r) => `<b class="v">${usd(r.value)}</b>` };
@@ -1232,13 +1272,13 @@
   /** The holdings table's rows as shown: filtered and sorted. */
   function homeSorted() {
     const cols = columns();
-    const q = state.filter.trim().toLowerCase();
+    const q = state.density === "simple" ? "" : state.filter.trim().toLowerCase();  // the filter box is part of Full
     const rows = view().rows.filter((r) => {
       if (!q) return true;
       const s = sec(r.cusip);
       return [s.ticker, niceName(s.name), s.sector, s.industry].some((x) => (x || "").toLowerCase().includes(q));
     });
-    const col = cols.find((c) => c.key === state.sort.key) || cols[0];
+    const col = cols.find((c) => c.key === state.sort.key) || (state.sort.key === "rank" ? { get: (r) => r.rank } : cols[0]);
     return rows.slice().sort((a, b) => {
       const x = col.get(a), y = col.get(b);
       if (x == null && y == null) return 0;
@@ -1250,7 +1290,9 @@
   function renderTable() {
     const cols = columns();
     const v = view();
-    const rows = homeSorted();
+    const simple = state.density === "simple";
+    const sorted = homeSorted();
+    const rows = simple && !state.homeAll ? sorted.slice(0, 10) : sorted;
     const groups = { q: "Quarter over quarter", y: "Year over year", i: "Since first held" };
     let grp = "";
     if (cols.some((c) => c.group)) {
@@ -1273,10 +1315,11 @@
     const tbody = !rows.length ? `<tbody><tr><td colspan="${cols.length}" class="l na" style="height:64px">No holding matches “${esc(state.filter)}”.</td></tr></tbody>` : `<tbody>${rows.map((r) => `<tr data-slug="${slugOf(sec(r.cusip).ticker)}">${cols.map((c) => `<td class="${c.cls || ""}${c.sep ? " sep" : ""}">${c.render(r)}</td>`).join("")}</tr>`).join("")}</tbody>`;
     const t = $("tbl");
     t.classList.toggle("grouped", !!grp);
+    t.classList.toggle("simple", simple);
     t.innerHTML = thead + tbody;
-    t.style.minWidth = state.tab === "overview" ? "1040px" : "1240px";
-    $("count").textContent = state.filter.trim() ? `${rows.length} of ${v.rows.length} holdings` : `${v.rows.length} holdings`;
-    $("foot").innerHTML = {
+    t.style.minWidth = simple ? "" : state.tab === "overview" ? "1040px" : "1240px";
+    if ($("count")) $("count").textContent = state.filter.trim() ? `${rows.length} of ${v.rows.length} holdings` : `${v.rows.length} holdings`;
+    $("foot").innerHTML = simple ? "Stake is shares held ÷ shares outstanding (all share classes, as-converted). Last quarter is the change in shares valued at the quarter-end price. Full shows every column." : {
       overview: "Stake is shares held ÷ shares outstanding (all share classes, as-converted). QoQ net flow is the change in shares valued at the quarter-end price. Select a company for its full page.",
       analytics: "Added or trimmed means the share count moved by more than 0.5%. For index funds that mostly reflects fund flows and index changes rather than stock picking. Share counts are split-adjusted. Price return is the change in the quarter-end price implied by the filings (value ÷ shares) and excludes dividends and spin-offs. <sup>*</sup> Already held when tracking starts in Q1 2017, so the first purchase was earlier.",
       fundamentals: `Trailing twelve months from 10-K and 10-Q XBRL data. Shading ranks each metric within this list (darker is higher). Market cap, P/E, P/S and FCF yield use the live price against results for periods ending by ${qlabel(D.meta.latest)}. n.m. means not meaningful: a loss-making base, or a bank or insurer where the ratio does not apply.`,
@@ -1298,18 +1341,15 @@
     });
   }
 
-  function aboutSection() {
-    return `<section class="section" aria-labelledby="about-h">
-      <h2 id="about-h">About this data</h2>
-      <ul class="notes">
+  function aboutList() {
+    return `<ul class="notes">
         <li>Every Form 13F-HR from BlackRock (2 registrants), Vanguard (11 advisers; Vanguard Group has reported through affiliates since Q1 2026) and State Street, Q1 2017 to ${qlabel(D.meta.latest)}, read directly from SEC EDGAR. Restatements replace the original filing and new-holdings amendments add to it. Options and bonds are excluded.</li>
         <li>Stock splits and CUSIP changes are detected from the filings and adjusted, so share counts compare across time. Funds and ETFs are identified with OpenFIGI and excluded.</li>
         <li>Fundamentals come from the XBRL data companies file with their 10-Q and 10-K. Schedule 13G stakes come from the managers’ ownership filings, which arrive between 13F reports.</li>
         <li>The hosted version re-reads EDGAR every 5 minutes and refreshes this page when a new 13F, 13G, 10-Q or 10-K appears. 13F reports lag the quarter by up to 45 days and cover U.S.-listed long positions only. Not investment advice.</li>
         <li>Trintel is an independent project, not affiliated with BlackRock, Vanguard or State Street.</li>
       </ul>
-      <p class="foot">${qlabel(D.meta.latest)} filings: ${view().sources.map((x) => `<a href="${x.url}" target="_blank" rel="noopener">${esc(x.entity)}</a>`).join(" · ")}</p>
-    </section>`;
+      <p class="foot">${qlabel(D.meta.latest)} filings: ${view().sources.map((x) => `<a href="${x.url}" target="_blank" rel="noopener">${esc(x.entity)}</a>`).join(" · ")}</p>`;
   }
 
   // ---------- emerging ----------
@@ -1475,6 +1515,7 @@
     const rows = emergingRows();
     const diag = E.diagnostics || {};
     const sorted = emergingSorted();
+    const simple = state.density === "simple";
     const mgrDots = (r) => MGRS.map((id) => {
       const m = r.managers[id];
       const up = m && m.stake - (m.stakeYearAgo || 0) > 0.001;
@@ -1485,19 +1526,19 @@
       const fund = s.fundamentals || {};
       const flags = liveFlags(r);
       return `<tr data-slug="${slugOf(s.ticker)}">
-        <td class="l fz fz-em"><a class="co" href="${emLink(r)}">${tkChip(s)}<span class="co-nm"><b>${esc(niceName(s.name))}</b><small>${esc(s.industry || s.sector || "")}</small>${sortedValue(r)}</span></a></td>
-        <td>${live("px", s.ticker)}</td><td>${live("pill", s.ticker)}</td>
-        <td>${live("val", s.ticker, r.sharesOutstanding)}</td>
+        <td class="l fz fz-em"><a class="co" href="${emLink(r)}">${tkChip(s)}<span class="co-nm"><b>${esc(niceName(s.name))}</b><small>${esc(s.industry || s.sector || "")}</small>${simple ? "" : sortedValue(r)}${simple && flags.length ? `<span class="em-flags">${flags.map((k) => `<span class="flag" title="${esc(FLAGS[k][1])}">${FLAGS[k][0]}</span>`).join(" ")}</span>` : ""}</span></a></td>
+        <td>${live("px", s.ticker)}${simple ? `<small class="px-day">${live("pill", s.ticker)}</small>` : ""}</td><td class="fullcol">${live("pill", s.ticker)}</td>
+        <td class="fullcol">${live("val", s.ticker, r.sharesOutstanding)}</td>
         <td class="sep"><b class="v">${pct(r.stake, 1, false)}</b></td>
-        <td>${signed(r.stakeChangeQoQ, pp, 0.0005)}</td>
+        <td class="fullcol">${signed(r.stakeChangeQoQ, pp, 0.0005)}</td>
         <td>${signed(r.stakeChangeYoY, pp, 0.0005)}</td>
-        <td class="c">${mgrDots(r)}</td>
-        <td>${signed(r.flowYoY, usdS, 5e5)}</td>
+        <td class="c fullcol">${mgrDots(r)}</td>
+        <td class="fullcol">${signed(r.flowYoY, usdS, 5e5)}</td>
         <td class="sep"><span class="pat pat-${r.pattern}" title="${esc(PATTERNS[r.pattern][1])}">${PATTERNS[r.pattern][0]}</span></td>
-        <td>${fund.revenueGrowth == null ? '<span class="na">n.m.</span>' : signed(fund.revenueGrowth)}</td>
-        <td>${insNet(r)}</td>
-        <td>${spark(r.stakeHistory, "var(--accent)")}</td>
-        <td class="l">${flags.map((k) => `<span class="flag" title="${esc(FLAGS[k][1])}">${FLAGS[k][0]}</span>`).join(" ") || '<span class="na">—</span>'}</td>
+        <td class="fullcol">${fund.revenueGrowth == null ? '<span class="na">n.m.</span>' : signed(fund.revenueGrowth)}</td>
+        <td class="fullcol">${insNet(r)}</td>
+        <td class="fullcol">${spark(r.stakeHistory, "var(--accent)")}</td>
+        <td class="l fullcol">${flags.map((k) => `<span class="flag" title="${esc(FLAGS[k][1])}">${FLAGS[k][0]}</span>`).join(" ") || '<span class="na">—</span>'}</td>
       </tr>`;
     }).join("");
     const th = (key, label, cls = "") => `<th scope="col" class="${cls}"${f.sort === key ? ` aria-sort="${f.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-emsort="${key}">${label}${f.sort === key ? (f.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`;
@@ -1513,11 +1554,12 @@
           <p class="hero-sub">Small companies trading at $${f.pmin}–$${f.pmax} where BlackRock, Vanguard and State Street together own a growing share of the company</p>
           <div class="figure"><span class="figure-value">${rows.length}</span><span class="muted">companies match · 13F data as of ${dateL(E.asOf)}</span></div>
         </div>
-        <details class="callout" ${innerWidth > 640 ? "open" : ""}>
+        <details class="callout" ${!simple && innerWidth > 640 ? "open" : ""}>
           <summary><b>How to read this list</b><span class="muted"> · and its track record</span></summary>
           An index fund owns about the same share of every company in its index, so differences in the Big Three’s stake come from index membership, share issuance and corporate events, not from a view on the company. Most gains here are one-quarter step-ups at the June Russell reconstitution, and those additions are announced in May, months before the 13F shows them. Treat this as a map of index money flowing into small caps, not as a buy list: the backtest below finds no reliable edge from buying it.
           <div id="em-track">${trackRecord()}</div>
         </details>
+        <details class="filter-box" ${!simple || !emIsDefault() ? "open" : ""}><summary><span>Filters</span>${emIsDefault() ? "" : '<span class="filter-on">on</span>'}</summary>
         <div class="filters" role="group" aria-label="Screen filters">
           <label>Price <input id="em-pmin" type="number" min="0" step="1" value="${f.pmin}"> – <input id="em-pmax" type="number" min="1" step="1" value="${f.pmax}"></label>
           <span class="mc-presets" role="group" aria-label="Company size">${MC_PRESETS.map(([k, lo, hi, l]) => `<button type="button" class="chip" data-mc="${k}" aria-pressed="${f.mcapMin === lo && f.mcap === hi}">${l}</button>`).join("")}</span>
@@ -1529,16 +1571,16 @@
           <label class="chk"><input id="em-ins" type="checkbox" ${f.insidersBuying ? "checked" : ""}> Insiders bought (90 days)</label>
           <label>Sector <select id="em-sector"><option value="">All sectors</option>${[...new Set(emergingAll().map((r) => emSec(r).sector || r.sector).filter(Boolean))].sort().map((x) => `<option ${f.sector === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
           ${emIsDefault() ? "" : '<button type="button" class="linkbtn" id="em-reset">Reset filters</button>'}
-        </div>
+        </div></details>
         ${sectorEtfCard(f.sector)}
         <div class="tabs" role="group" aria-label="Pattern">${[["all", `All <small>${unpatterned.length}</small>`], ...counts.map(([k, n]) => [k, `${PATTERNS[k][0]} <small>${n}</small>`])].map(([k, l]) => `<button type="button" class="tab" data-pattern="${k}" aria-pressed="${f.pattern === k}">${l}</button>`).join("")}</div>
         <div class="tools em-tools">
           <label class="sortby">Sort by <select id="em-sortby">${EM_SORT_LABELS.map(([k, l]) => `<option value="${k}" ${f.sort === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
           <button type="button" class="btn" id="em-sortdir" aria-label="Reverse the order">${f.sort === "ticker" ? (f.dir > 0 ? "A → Z" : "Z → A") : f.dir < 0 ? "High → low" : "Low → high"}</button>
-          ${exportBtn("export-em")}
+          ${densityToggle()}${exportBtn("export-em")}
         </div>
-        <div class="table-scroll"><table class="tbl em-tbl">
-          <thead><tr>${th("ticker", "Company", "l fz fz-em")}${th("px", "Price")}${th("day", "Today")}${th("mcap", "Market cap")}${th("stake", "Big Three stake", "sep")}${th("stakeChangeQoQ", "Δ stake QoQ")}${th("stakeChangeYoY", "Δ stake YoY")}${th("breadth", "Buying", "c")}${th("flowYoY", "Net buying YoY")}${th("pattern", "Pattern", "sep")}${th("rev", "Rev. growth")}${th("ins", "Insiders 90d")}<th scope="col">Stake, 2Y</th><th scope="col" class="l">Flags</th></tr></thead>
+        <div class="table-scroll"><table class="tbl em-tbl${simple ? " simple" : ""}">
+          <thead><tr>${th("ticker", "Company", "l fz fz-em")}${th("px", "Price")}${th("day", "Today", "fullcol")}${th("mcap", "Market cap", "fullcol")}${th("stake", "Big Three stake", "sep")}${th("stakeChangeQoQ", "Δ stake QoQ", "fullcol")}${th("stakeChangeYoY", "Δ stake YoY")}${th("breadth", "Buying", "c fullcol")}${th("flowYoY", "Net buying YoY", "fullcol")}${th("pattern", "Pattern", "sep")}${th("rev", "Rev. growth", "fullcol")}${th("ins", "Insiders 90d", "fullcol")}<th scope="col" class="fullcol">Stake, 2Y</th><th scope="col" class="l fullcol">Flags</th></tr></thead>
           <tbody>${body || `<tr><td colspan="14" class="l na" style="height:80px">No company matches these filters. Widen the price range or market cap.</td></tr>`}</tbody>
         </table></div>
         ${sorted.length > f.limit ? `<button type="button" class="more" id="em-more" style="border:1px solid var(--line);border-radius:var(--radius)">Show all ${sorted.length} companies</button>` : ""}
@@ -1593,6 +1635,7 @@
     app.querySelectorAll("[data-pattern]").forEach((b) => b.addEventListener("click", () => { f.pattern = b.dataset.pattern; f.limit = 100; render(); }));
     $("em-more")?.addEventListener("click", () => { f.limit = Infinity; render(); });
     $("export-em").addEventListener("click", exportEmerging);
+    wireDensity($("app"));
     drawBacktest();
     app.querySelectorAll("[data-emsort]").forEach((b) => b.addEventListener("click", () => {
       const k = b.dataset.emsort;
@@ -2138,6 +2181,11 @@
       ${panelH("w6", "Largest sells", `net selling last quarter · ${scope}`, hbars(sells.map((x) => ({ ...x, value: Math.abs(x.value) })), { color: "var(--neg-line)", fmt: (x) => usdS(-x) }), fromMoves ? notSold(v.moves) : "")}
       ${panelH("w5", "Position actions", `top ${D.meta.topN} holdings`, donut(counts, { center: String(rows.length), sub: "positions", fmt: (x) => `${x} names` }))}
       ${panelH("w7", "Biggest share-count changes", `top ${D.meta.topN}, shares vs the previous quarter`, hbars(movers, { fmt: (x) => pct(x, 2) }))}
+      ${fromMoves ? panelH("w12", "Biggest moves last quarter", `all ${v.positions.toLocaleString("en-US")} securities`,
+        `<div class="tabs" role="group" aria-label="Direction">${[["bought", "Bought"], ["sold", "Sold"]].map(([k, l]) => `<button type="button" class="tab" data-movers="${k}" aria-pressed="${state.movers === k}">${l}</button>`).join("")}</div>
+        <div class="list">${wholeBookMoves(v)}</div>
+        <button type="button" class="more" data-moves-more>${state.movesMore ? "Show fewer" : `Show top ${v.moves[state.movers].length}`}</button>`,
+        "Net flow = change in shares × quarter-end price. Splits are adjusted, listing changes and spin-offs are netted into one line, shares received in a stock merger or spin-off are not counted as buying, and companies that left every Big Three book (acquired, delisted) are not counted as sales.") : ""}
     </div>`;
   }
   function anSectors(v) {
@@ -2242,7 +2290,8 @@
     </div>`;
   }
   // ----- executive brief: what changed, in a handful of sentences with their numbers -----
-  function anBrief(v) {
+  /** The brief's sentences for one manager view, keyed so Home can show the three that matter most. */
+  function briefFacts(v, view) {
     const per = D.meta.periods, n = per.length, rows = v.rows;
     const tNow = v.totals[n - 1], tPrev = v.totals[n - 2];
     const flow = rows.reduce((a, r) => a + ((r.qoq && r.qoq.trade) || 0), 0);
@@ -2252,17 +2301,24 @@
     const prevRows = rows.map((r) => r.value - ((r.qoq && r.qoq.dValue) || 0)).sort((a, b) => b - a);
     const top10p = prevRows.slice(0, 10).reduce((a, x) => a + x, 0) / tPrev;
     const buy = v.moves && v.moves.bought[0], sell = v.moves && v.moves.sold[0];
-    const view = state.an.view, fl = etfSectorFlows(view), q = flowQ();
     const tk = tkA;
-    const pts = [];
-    pts.push(`<li><span>The 13F portfolio is <b>${usd(tNow)}</b>, ${signed(tNow / tPrev - 1)} on the quarter.</span> <span>In the top ${D.meta.topN}, estimated net buying added <b>${usdS(flow)}</b> and prices added <b>${usdS(pe)}</b>.</span></li>`);
+    const f = {};
+    f.portfolio = `<li><span>The 13F portfolio is <b>${usd(tNow)}</b>, ${signed(tNow / tPrev - 1)} on the quarter.</span> <span>In the top ${D.meta.topN}, estimated net buying added <b>${usdS(flow)}</b> and prices added <b>${usdS(pe)}</b>.</span></li>`;
     if (secs.length) {
       const lo = secs[secs.length - 1];
-      pts.push(`<li><span>Within the top ${D.meta.topN}, most buying went into <b>${esc(secs[0].label)}</b> (${usdS(secs[0].trade)});</span> <span>${lo.trade < 0 ? "the most selling was in" : "the least buying was in"} <b>${esc(lo.label)}</b> (${usdS(lo.trade)}).</span></li>`);
+      f.sectors = `<li><span>Within the top ${D.meta.topN}, most buying went into <b>${esc(secs[0].label)}</b> (${usdS(secs[0].trade)});</span> <span>${lo.trade < 0 ? "the most selling was in" : "the least buying was in"} <b>${esc(lo.label)}</b> (${usdS(lo.trade)}).</span></li>`;
     }
-    if (buy && sell) pts.push(`<li><span>Largest single buy: ${tk(buy.ticker)} (${usdS(buy.flow)}).</span> <span>Largest single sale: ${tk(sell.ticker)} (${usdS(sell.flow)}).</span></li>`);
-    if (v.moves && (v.moves.actions || []).length) pts.push(`<li>${notBought(v.moves)}</li>`);
-    pts.push(`<li><span>The top 10 holdings are <b>${pct(top10, 1, false)}</b> of the portfolio, against ${pct(top10p, 1, false)} a quarter earlier.</span></li>`);
+    if (buy && sell) f.buysell = `<li><span>Largest single buy: ${tk(buy.ticker)} (${usdS(buy.flow)}).</span> <span>Largest single sale: ${tk(sell.ticker)} (${usdS(sell.flow)}).</span></li>`;
+    if (v.moves && (v.moves.actions || []).length) f.actions = `<li>${notBought(v.moves)}</li>`;
+    f.top10 = `<li><span>The top 10 holdings are <b>${pct(top10, 1, false)}</b> of the portfolio, against ${pct(top10p, 1, false)} a quarter earlier.</span></li>`;
+    return f;
+  }
+  function anBrief(v) {
+    const per = D.meta.periods, n = per.length, rows = v.rows;
+    const view = state.an.view, fl = etfSectorFlows(view), q = flowQ();
+    const tk = tkA;
+    const bf = briefFacts(v, view);
+    const pts = [bf.portfolio, bf.sectors, bf.buysell, bf.actions, bf.top10].filter(Boolean);
     if (fl && fl.length) {
       const lo = fl[fl.length - 1];
       const via = view === "big3" ? "through their sector ETFs" : `through its ${ISSUER[view]} sector ETFs`;
@@ -2290,18 +2346,18 @@
     const body = { brief: anBrief, overview: anOverview, activity: anActivity, sectors: anSectors, flows: anFlows, peers: anPeers, managers: anManagers }[a.tab](v);
     $("app").innerHTML = `<div class="main an-main">
       <div class="hero">
-        <nav class="crumbs" aria-label="Breadcrumb"><a href="#analytics">Analytics</a><span aria-hidden="true">›</span><span>${esc(MGR_NAME[a.view])}</span></nav>
+        ${mgrPicker(a.view, (id) => `#analytics/${id}${a.tab === "brief" ? "" : "/" + a.tab}`)}
         <h1>${a.view === "big3" ? "BlackRock, Vanguard and State Street" : esc(v.name)}</h1>
         <p class="hero-sub">13F for ${qlabel(D.meta.latest)} · quarter ended ${dateL(D.meta.latest)}</p>
       </div>
-      <div class="tabs an-mgr" role="group" aria-label="Manager">${VIEWS.map((id) => `<button type="button" class="chip" data-an-view="${id}" aria-pressed="${a.view === id}">${id === "big3" ? "" : dot(id)}${MGR_NAME[id]}</button>`).join("")}</div>
       ${anKpis(v)}
       <div class="tabs" role="group" aria-label="Analytics view">${AN_TABS.map(([k, l]) => `<button type="button" class="tab" data-an-tab="${k}" aria-pressed="${a.tab === k}">${l}</button>`).join("")}</div>
       ${body}
       <p class="foot">From the managers’ Form 13F filings on SEC EDGAR (options positions are left out), the same data as the rest of Trintel, updated with every new filing. Top ${D.meta.topN} = the ${D.meta.topN} largest company holdings; ETFs and funds are left out. Sector ETF flows come from each fund’s Form N-PORT. Not investment advice.</p>
     </div>`;
     const app = $("app");
-    app.querySelectorAll("[data-an-view]").forEach((b) => b.addEventListener("click", () => { location.hash = `analytics/${b.dataset.anView}${a.tab === "brief" ? "" : "/" + a.tab}`; }));
+    app.querySelectorAll("[data-movers]").forEach((b) => b.addEventListener("click", () => { state.movers = b.dataset.movers; render(); }));
+    app.querySelector("[data-moves-more]")?.addEventListener("click", () => { state.movesMore = !state.movesMore; render(); });
     app.querySelectorAll("[data-an-tab]").forEach((b) => b.addEventListener("click", () => { location.hash = `analytics/${a.view}${b.dataset.anTab === "brief" ? "" : "/" + b.dataset.anTab}`; }));
     if ($("an-total")) lineChart($("an-total"), { series: [{ name: "13F portfolio value", color: a.view === "big3" ? "var(--accent)" : mColor(a.view), values: v.totals }], dates: per, height: 260 });
     if ($("an-mgrs")) lineChart($("an-mgrs"), { series: MGRS.map((id) => ({ name: MGR_NAME[id], color: mColor(id), values: D.views[id].totals })), dates: per, height: 260 });
@@ -2435,10 +2491,11 @@
     const cats = [...new Set(etfCore().map((f) => f.category))];
     const rows = etfVisible();
     const ret = (x) => (x == null ? '<span class="na">—</span>' : pill(x, { sm: true }));
+    const simple = state.density === "simple";
     const body = rows.map((f) => `<tr data-etf="${f.ticker}" tabindex="0" aria-expanded="${e.open === f.ticker}" class="${e.open === f.ticker ? "open" : ""}">
         <td class="l fz fz-em"><span class="co">${etfChip(f)}<span class="co-nm"><b>${esc(f.name)}</b><small>${esc(ISSUER[f.manager])} · ${esc(f.category)}</small></span></span></td>
-        <td>${live("px", f.ticker)}</td><td>${live("pill", f.ticker)}</td><td>${ret(f.ytd)}</td><td>${ret(f.ret1y)}</td>
-        <td>${spark(f.spark || [], f.ret1y >= 0 ? "var(--pos-line)" : "var(--neg-line)")}</td>
+        <td>${live("px", f.ticker)}${simple ? `<small class="px-day">${live("pill", f.ticker)}</small>` : ""}</td><td class="fullcol">${live("pill", f.ticker)}</td><td class="fullcol">${ret(f.ytd)}</td><td>${ret(f.ret1y)}</td>
+        <td class="fullcol">${spark(f.spark || [], f.ret1y >= 0 ? "var(--pos-line)" : "var(--neg-line)")}</td>
         <td>${f.netAssets ? live("etfna", f.ticker, f.netAssets) : '<span class="na">—</span>'}</td>
       </tr>${e.open === f.ticker ? `<tr class="etf-detail"><td colspan="7" class="l etf-wrap">${etfTop(f)}</td></tr>` : ""}`).join("") || '<tr><td colspan="7" class="l empty-state">No fund matches. Try a ticker such as VTI or a word from the name.</td></tr>';
     const secEntries = Object.entries(ETF.sectors);
@@ -2466,11 +2523,12 @@
           <label class="sortby">Sort by <select id="etf-sortby">${Object.entries(ETF_SORT).map(([k, [l]]) => `<option value="${k}" ${e.sort === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
           <button type="button" class="btn" id="etf-sortdir" aria-label="Reverse the order">${["ticker", "name"].includes(e.sort) ? (e.dir > 0 ? "A → Z" : "Z → A") : e.dir < 0 ? "High → low" : "Low → high"}</button>
           <span class="muted">${rows.length} funds · tap one for its largest holdings</span>
+          ${densityToggle()}
         </div>
-        <div class="table-scroll"><table class="tbl etf-tbl">
-          <thead><tr>${[["name", "Fund", "l fz fz-em"], ["px", "Price"], ["day", "Today"], ["ytd", "YTD, price"], ["ret1y", "1 year, price"], [null, "1-year chart"], ["netAssets", "Fund size (all classes)"]].map(([k, l, cls]) => k
+        <div class="table-scroll"><table class="tbl etf-tbl${simple ? " simple" : ""}">
+          <thead><tr>${[["name", "Fund", "l fz fz-em"], ["px", "Price"], ["day", "Today", "fullcol"], ["ytd", "YTD, price", "fullcol"], ["ret1y", "1 year, price"], [null, "1-year chart", "fullcol"], ["netAssets", "Fund size (all classes)"]].map(([k, l, cls]) => k
             ? `<th scope="col" class="${cls || ""}"${e.sort === k ? ` aria-sort="${e.dir > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-etf-sort="${k}">${l}${e.sort === k ? (e.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`
-            : `<th scope="col">${l}</th>`).join("")}</tr></thead>
+            : `<th scope="col" class="${cls || ""}">${l}</th>`).join("")}</tr></thead>
           <tbody>${body}</tbody></table></div>
         <section class="section" aria-labelledby="sec-h">
           <div class="section-head"><h2 id="sec-h">Sector ETFs, side by side</h2>
@@ -2482,6 +2540,7 @@
       </div>`;
     const app = $("app");
     app.querySelectorAll("[data-etf-issuer]").forEach((b) => b.addEventListener("click", () => { e.issuer = b.dataset.etfIssuer; render(); }));
+    wireDensity(app);
     $("etf-cat").addEventListener("change", (ev) => { e.cat = ev.target.value; render(); });
     $("etf-q").addEventListener("input", (ev) => { e.q = ev.target.value; const pos = ev.target.selectionStart; render(); const qi = $("etf-q"); qi.focus(); qi.setSelectionRange(pos, pos); });
     $("etf-sortby").addEventListener("change", (ev) => { e.sort = ev.target.value; e.dir = ["ticker", "name"].includes(e.sort) ? 1 : -1; render(); });
@@ -2627,7 +2686,8 @@
       state.page = "analytics";
       state.slug = null;
       const [, v, t] = h.split("/");
-      state.an.view = VIEWS.includes(v) ? v : state.an.view || "big3";
+      state.an.view = VIEWS.includes(v) ? v : state.view || state.an.view || "big3";
+      if (state.an.view !== state.view) { state.view = state.an.view; state.sort = { key: "rank", dir: 1 }; state.homeAll = false; }
       state.an.tab = AN_TABS.some(([k]) => k === t) ? t : "brief";
     } else if (h === "etfs" || h.startsWith("etfs/")) {
       state.page = "etfs";
@@ -2640,7 +2700,8 @@
     } else {
       state.page = "home";
       state.slug = null;
-      if (VIEWS.includes(h) && h !== state.view) { state.view = h; state.sort = { key: "rank", dir: 1 }; }
+      if (VIEWS.includes(h) && h !== state.view) { state.view = h; state.sort = { key: "rank", dir: 1 }; state.homeAll = false; }
+      state.an.view = state.view;
     }
     render();
     if (before === state.page + state.slug) return;

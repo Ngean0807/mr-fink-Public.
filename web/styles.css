@@ -1088,3 +1088,95 @@ svg.lu { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: roun
 @media (max-width: 480px) { .range { padding: 6px 10px; } }
 .ask-ex .chip { max-width: 100%; white-space: normal; }
 .toggles.dg-weeks { flex-wrap: wrap; gap: 6px; }
+
+/* ---------- stage 2: executive home, one manager picker, Simple / Full tables ---------- */
+/* The manager picker: the same row inside Home and Analysis. */
+.mgr-pick { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 18px; padding-bottom: 2px; }
+.mgr-pick::-webkit-scrollbar { display: none; }
+.mgr-pick .mp { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 34px; padding: 0 14px; border-radius: 980px; background: var(--surface); color: var(--ink); font: 500 14px var(--font-ui); white-space: nowrap; text-decoration: none !important; }
+.an-main .mgr-pick .mp { background: var(--surface-2); }
+.mgr-pick .mp:hover { background: var(--chip); }
+.mgr-pick .mp[aria-current="page"] { background: var(--ink); color: var(--bg); }
+.mgr-pick .mp .mdot { margin: 0; }
+.mgr-pick .mp small { font: 500 12px var(--font-ui); opacity: .75; }
+.mgr-pick .mp small:empty { display: none; }
+.mgr-pick .mp small .change { font-size: 12px; padding: 0; background: none; color: inherit; }
+.mgr-pick .mp-cmp { color: var(--accent); }
+@media (max-width: 640px) { .mgr-pick { margin: 0 -16px 14px; padding-inline: 16px; } .mgr-pick .mp { height: 32px; padding: 0 12px; font-size: 13.5px; } }
+
+/* Four numbers under the big one. */
+.home-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 12px; border: 0; background: none; border-radius: 0; }
+.home-kpis .kpi { border: 0 !important; background: var(--surface); border-radius: 18px; padding: 14px 16px; }
+.home-kpis .kv2 { font-size: 24px; }
+.home-kpis .ks { font-size: 13px; color: var(--ink-2); }
+@media (max-width: 900px) { .home-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (max-width: 640px) { .home-kpis .kv2 { font-size: 20px; } .home-kpis .kpi { padding: 12px 14px; } }
+
+/* Three things to know. */
+.things .brief { font-size: 17px; gap: 12px; }
+.things .section-head { align-items: baseline; }
+.linkbtn[href] { text-decoration: none; }
+.linkbtn[href]::after { content: " ›"; }
+.chart-panel { padding-top: 28px; padding-bottom: 24px; }
+@media (max-width: 640px) { .things .brief { font-size: 15.5px; } }
+
+/* ⓘ About these numbers: the detail, on request. */
+details.info { border-radius: 22px; background: var(--surface-2); }
+details.info > summary { display: flex; align-items: center; gap: 10px; padding: 16px 20px; cursor: pointer; list-style: none; font: 600 15px var(--font-ui); color: var(--ink); }
+details.info > summary::-webkit-details-marker { display: none; }
+details.info > summary::after { content: "▾"; color: var(--muted); margin-inline-start: auto; }
+details.info[open] > summary::after { content: "▴"; }
+.info-i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--accent); color: var(--accent); font: 700 12px/1 Georgia, serif; font-style: italic; flex: none; }
+.info-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 4px 20px 22px; }
+.info-block { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.info-block.wide { grid-column: 1 / -1; }
+.info-block h3 { font: 600 15px var(--font-ui); }
+.info-block .note, .info-block .notes { font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
+.info-block .bridge { font-size: 13.5px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+@media (max-width: 900px) { .info-body { grid-template-columns: minmax(0, 1fr); } }
+
+/* Simple tables: five columns, price and today's move under the name. */
+.tbl.simple { min-width: 0 !important; }
+.tbl.simple .fullcol { display: none; }
+.tbl .px-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.tbl .px-line .change { font-size: 12px; }
+.tbl .px-day { display: block; margin-top: 2px; }
+.tbl .qmove { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.tbl .qmove small { font-size: 12px; font-weight: 500; }
+[dir="rtl"] .tbl .qmove { align-items: flex-start; }
+.tbl .em-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.density { margin-inline-end: 4px; }
+@media (max-width: 560px) {
+  .tbl.simple .hide-sm { display: none; }
+  .tbl.simple th, .tbl.simple td { padding-inline: 8px; }
+  .tbl.simple .co-nm b { white-space: normal; }
+}
+
+/* Emerging: the filters behind one button. */
+details.filter-box > summary { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 16px; border-radius: 980px; background: var(--surface-2); cursor: pointer; list-style: none; font: 500 14px var(--font-ui); }
+details.filter-box > summary::-webkit-details-marker { display: none; }
+details.filter-box > summary::before { content: "⚙"; color: var(--ink-2); }
+details.filter-box[open] > summary { margin-bottom: 12px; }
+.filter-on { font-size: 12px; background: var(--accent); color: #fff; border-radius: 10px; padding: 0 8px; }
+/* Phones: each row of a simple holdings table becomes a two-line card. */
+.tbl .cell-l { display: none; }
+@media (max-width: 560px) {
+  .tbl.simple:has(.c-co) thead { display: none; }
+  .tbl.simple:has(.c-co) tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "co val" "own q"; column-gap: 12px; row-gap: 4px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+  .tbl.simple:has(.c-co) td { display: block; border: 0; padding: 0 !important; min-width: 0; height: auto; }
+  .tbl.simple td.c-co { grid-area: co; }
+  .tbl.simple td.c-val { grid-area: val; text-align: end; }
+  .tbl.simple td.c-own { grid-area: own; text-align: start; color: var(--ink-2); font-size: 13px; align-self: center; }
+  .tbl.simple td.c-q { grid-area: q; text-align: end; }
+  .tbl.simple .cell-l { display: inline; }
+  .tbl.simple .c-co .co { min-width: 0; }
+  .tbl.simple .c-co .co-nm { min-width: 0; }
+  .tbl.simple .c-co .co-nm b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tbl.simple .qmove { flex-direction: row; gap: 6px; align-items: baseline; }
+  .tbl.simple:has(.c-co) td.hide-sm { display: none; }
+}
+.home-kpis .kv2 { white-space: normal; overflow: visible; text-overflow: clip; }
+/* phone card table: no nested scroll box, the page scrolls */
+@media (max-width: 560px) {
+  .table-scroll:has(.tbl.simple .c-co) { max-height: none; overflow: visible; border: 0; }
+}
