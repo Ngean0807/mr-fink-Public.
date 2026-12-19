@@ -7,6 +7,8 @@
 //   hash      page to open, e.g. "#dictionary" ("" for home)
 //   fill      optional [selector, text] to type before the shot
 //   scrollTo  optional selector to bring under the sticky header
+//   storage   optional {key: value} put in localStorage first (e.g. a watchlist to show)
+//   click     optional selector to click before the shot (e.g. to open a section)
 const fs = require('fs');
 const path = require('path');
 const { chromium, devices } = require('playwright');
@@ -22,10 +24,11 @@ const spec = JSON.parse(fs.readFileSync(path.join(folder, 'release.json'), 'utf8
       ? { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1.5 }
       : { ...devices[s.device] };
     const ctx = await browser.newContext(opts);
-    await ctx.addInitScript((l) => { try { localStorage.setItem('mrfink.lang', l); } catch (e) {} }, s.lang);
+    await ctx.addInitScript(([l, st]) => { try { localStorage.setItem('mrfink.lang', l); for (const [k, v] of Object.entries(st || {})) localStorage.setItem(k, v); } catch (e) {} }, [s.lang, s.storage]);
     const page = await ctx.newPage();
     await page.goto(`${SITE}?v=${Date.now()}${s.hash || ''}`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(1500);
+    if (s.click) { await page.click(s.click); await page.waitForTimeout(800); }
     if (s.fill) { await page.fill(s.fill[0], s.fill[1]); await page.waitForTimeout(600); }
     if (s.scrollTo) {
       await page.evaluate((sel) => {
