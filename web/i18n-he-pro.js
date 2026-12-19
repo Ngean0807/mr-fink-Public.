@@ -377,4 +377,50 @@
   P("Loading {X}…", (m) => `טוען…`);
   P("Money flows: an ETF that takes in money buys more of everything it holds in the same proportion, so the share count of most holdings moves by the same ratio\\. Trintel takes that ratio as the day’s flow; what moves differently is a change in the fund’s mix \\(index additions and removals, rebalances, corporate actions\\)\\. iShares \\(BlackRock\\) and Vanguard do not publish a daily holdings file that can be downloaded, so their funds are tracked monthly from N-PORT filings on the ETFs page\\. Source: State Street, checked {X}\\.", (m, v) =>
     `כסף נכנס ויוצא: תעודת סל שמקבלת כסף קונה עוד מכל מה שהיא מחזיקה באותו יחס, אז מספר המניות של רוב האחזקות זז באותו יחס. Trintel מתייחס ליחס הזה ככסף שנכנס או יצא באותו יום; מה שזז אחרת הוא שינוי בהרכב הקרן (הוספות והוצאות מהמדד, איזון מחדש, אירועים תאגידיים). iShares (בלקרוק) וואנגארד לא מפרסמות קובץ אחזקות יומי שאפשר להוריד, אז הקרנות שלהן מתעדכנות פעם בחודש מדוחות N-PORT בעמוד תעודות הסל. מקור: סטייט סטריט, נבדק ${v(m[1])}.`);
+
+  // ---------- Stage 3: company tabs, Insights, For You ----------
+  Object.assign(I.dict, {
+    "Ownership": "בעלות",
+    "More data": "עוד נתונים",
+    "What’s new": "מה חדש",
+    "All filings and news": "כל הדיווחים והחדשות",
+    "Company sections": "חלקי עמוד החברה",
+    "Follow": "מעקב",
+    "Following": "במעקב",
+    "Following: alerts": "במעקב: התראות",
+    "Unfollow": "הסרה מהמעקב",
+    "They first bought it last quarter.": "הן קנו אותה לראשונה ברבעון האחרון.",
+    "Last quarter their holding was about unchanged.": "ברבעון האחרון האחזקה שלהן כמעט לא השתנתה.",
+    "How it works": "איך זה עובד",
+    "Show fewer": "פחות",
+    "Alerts": "התראות",
+    "Digest": "סיכומים",
+    "Recent alerts": "התראות אחרונות",
+    "Settings": "הגדרות",
+    "New SEC filings for the companies you follow, and what we tell you about.": "דיווחים חדשים ל-SEC של החברות שבמעקב, ועל מה נעדכן אתכם.",
+    "Since your last visit": "מאז הביקור האחרון",
+    "Today": "היום",
+    "Nothing new for your companies.": "אין חדש בחברות שלכם.",
+    "SEC filing": "דיווח ל-SEC", "SEC filings": "דיווחים ל-SEC",
+    "insider trade": "עסקת בעלי עניין", "insider trades": "עסקאות בעלי עניין",
+    "daily fund trade": "עסקה יומית של קרנות", "daily fund trades": "עסקאות יומיות של קרנות",
+    "activist stake": "אחזקה אקטיביסטית", "activist stakes": "אחזקות אקטיביסטיות",
+    "famous-investor move": "מהלך של משקיע מפורסם", "famous-investor moves": "מהלכים של משקיעים מפורסמים",
+    "headline": "כותרת", "headlines": "כותרות",
+    "Famous investors": "משקיעים מפורסמים",
+    "Five signals from the filings, each scored against the S&P 500 from the day it appeared.": "חמישה סיגנלים מהדיווחים, כל אחד נמדד מול ה-S&P 500 מהיום שבו הופיע.",
+    "Each signal is recorded on the day it first appears, at that day’s price, and scored against the S&P 500 from then on. Nothing is back-filled or removed.": "כל סיגנל נרשם ביום שבו הופיע לראשונה, במחיר של אותו יום, ונמדד מול ה-S&P 500 מאז. שום דבר לא מושלם בדיעבד ושום דבר לא נמחק.",
+    "Track record so far": "התוצאות עד עכשיו",
+    "These managers pick stocks, so their moves are decisions, not index flows. A 13F lists a manager’s U.S.-listed holdings at the end of each quarter and is filed up to 45 days later, so what you see can be weeks old. A 13D is filed within days of crossing 5% of a company with intent to influence it.": "המנהלים האלה בוחרים מניות, ולכן המהלכים שלהם הם החלטות, לא זרימות של מדד. דוח 13F מפרט את האחזקות של מנהל במניות אמריקאיות בסוף כל רבעון ומוגש עד 45 יום אחר כך, אז מה שמוצג יכול להיות בן כמה שבועות. דוח 13D מוגש תוך ימים מחציית 5% מחברה מתוך כוונה להשפיע עליה.",
+    "An index fund owns about the same share of every company in its index, so differences in the Big Three’s stake come from index membership, share issuance and corporate events, not from a view on the company. Most gains here are one-quarter step-ups at the June Russell reconstitution, and those additions are announced in May, months before the 13F shows them. Treat this as a map of index money flowing into small caps, not as a buy list: the backtest below finds no reliable edge from buying it.": "קרן מדד מחזיקה בערך אותו חלק מכל חברה במדד שלה, ולכן הבדלים בחלק של שלוש הגדולות נובעים מהשתייכות למדדים, הנפקות מניות ואירועים תאגידיים, לא מדעה על החברה. רוב העליות כאן הן קפיצה ברבעון אחד בעדכון מדדי ראסל ביוני, והתוספות האלה מתפרסמות במאי, חודשים לפני שדוח ה-13F מראה אותן. כדאי לראות ברשימה מפה של כסף מדדי שזורם לחברות קטנות, לא רשימת קניות: הבדיקה ההיסטורית למטה לא מוצאת יתרון אמין בקנייה שלה.",
+  });
+  P("The Big Three own {N} of the company, worth {N} at today’s price\\.", (m, v) => `שלוש הגדולות מחזיקות ${v(m[1])} מהחברה, בשווי ${v(m[2])} לפי המחיר של היום.`);
+  P("The Big Three hold {N} of {T} at today’s price\\.", (m, v) => `שלוש הגדולות מחזיקות ${v(m[1])} של ${m[2]} לפי המחיר של היום.`);
+  P("Last quarter they bought more: {N}\\.", (m, v) => `ברבעון האחרון הן קנו עוד: ${v(m[1])}.`);
+  P("Last quarter they sold some: {N}\\.", (m, v) => `ברבעון האחרון הן מכרו חלק: ${v(m[1])}.`);
+  P("Small companies trading at \\$(\\d+)–\\$(\\d+) where BlackRock, Vanguard and State Street together own a growing share of the company\\. {N} match · 13F data as of {D}\\.", (m, v) =>
+    `חברות קטנות שנסחרות ב-$${m[1]}–$${m[2]}, שבהן בלקרוק, ואנגארד וסטייט סטריט מחזיקות יחד חלק הולך וגדל מהחברה. ${v(m[3])} מתאימות · נתוני 13F נכון ל-${v(m[4])}.`);
+  P("{N} well-known managers and activists: what they hold, and what they bought and sold last quarter\\.", (m, v) => `${v(m[1])} מנהלים ואקטיביסטים מוכרים: מה הם מחזיקים, ומה קנו ומכרו ברבעון האחרון.`);
+  P("Since 13F is the price change from the quarter-end price in the latest 13F \\({D}\\)\\. Tap ★ on a company page to choose its alerts\\.", (m, v) =>
+    `״מאז 13F״ הוא שינוי המחיר מהמחיר בסוף הרבעון בדוח ה-13F האחרון (${v(m[1])}). הקישו ★ בעמוד של חברה כדי לבחור את ההתראות שלה.`);
 })();

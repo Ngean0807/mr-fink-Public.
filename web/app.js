@@ -23,7 +23,7 @@
     // Tables: "simple" (five columns, the executive view) or "full" (every column), one switch for the whole site.
     density: (() => { try { return localStorage.getItem("mrfink.density") === "full" ? "full" : "simple"; } catch (e) { return "simple"; } })(),
     homeAll: false,
-    view: "big3", page: "home", slug: null, range: "5Y", pxRange: "1D", homeMode: "combined", coMode: "price",
+    view: "big3", page: "home", slug: null, range: "5Y", pxRange: "1D", homeMode: "combined", coMode: "price", coTab: "overview",
     tab: "overview", sort: { key: "rank", dir: 1 }, filter: "", feedTab: "all", feedMore: false, movers: "bought",
     em: { pmin: 2, pmax: 30, mcapMin: 0, mcap: 3e9, pattern: "all", hideDeals: true, hideThin: true, allThree: false, insidersBuying: false, sector: "", sort: "stakeChangeYoY", dir: -1, limit: 100 },
   };
@@ -708,6 +708,29 @@
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
   }
 
+  /** Last quarter's change in one phrase: New, Unchanged, or Bought / Sold with the net flow. */
+  function qMove(q) {
+    if (q.status === "new") return '<span class="act new">New</span>';
+    const t = q.trade;
+    if (Math.abs(t) < 5e5) return '<span class="muted">Unchanged</span>';
+    return `<span class="qmove ${t > 0 ? "txt-up" : "txt-down"}"><small>${t > 0 ? "Bought" : "Sold"}</small> <b>${usdS(t)}</b></span>`;
+  }
+  const INFO_OPEN = {};
+  /** Keeps "How it works" open across re-renders and draws charts that need a width once it opens. */
+  function wireInfo() {
+    document.querySelectorAll("details.ins-info").forEach((d) => d.addEventListener("toggle", () => {
+      INFO_OPEN[d.id] = d.open;
+      if (d.open) { drawBacktest(); d.dispatchEvent(new CustomEvent("info-open", { bubbles: true })); }
+    }));
+  }
+  /** The header every Insights list shares: title, one line, and "How it works" folded under ⓘ. */
+  function insHead(title, sub, info, id = "ins-info") {
+    return `<div class="hero ins-hero"><h1>${title}</h1><p class="hero-sub">${sub}</p></div>
+      ${info ? `<details class="info ins-info" id="${id}"${INFO_OPEN[id] ? " open" : ""}><summary><span class="info-i">i</span>How it works</summary><div class="ins-body">${info}</div></details>` : ""}`;
+  }
+  /** A term from the dictionary: dotted underline, a tap opens its definition (key = the English term). */
+  const tm = (label, key) => `<span class="term" data-term="${esc(key)}" tabindex="0" role="button">${label}</span>`;
+
   // ---------- header ----------
   // ---------- sections: five places for everything, each with its own sub-navigation ----------
   // Home answers "what is the state of things", Analysis "what exactly do they hold, where does the money go",
@@ -715,9 +738,9 @@
   const WORLDS = {
     home: [],  // the four manager views, drawn in subNav()
     analysis: [["analytics", "#analytics", "Brief & charts"], ["etfs", "#etfs", "ETFs"], ["daily", "#daily", "Daily trades"], ["votes", "#votes", "Votes"], ["api", "#api", "Data"]],
-    ideas: [["emerging", "#emerging", "Emerging"], ["signals", "#signals", "Signals"], ["gurus", "#gurus", "Famous investors"], ["israel", "#israel", "Israel"]],
+    ideas: [["emerging", "#emerging", "Emerging"], ["signals", "#signals", "Signals"], ["gurus", "#gurus", "Famous investors"]],
     dictionary: [],
-    mine: [["watch", "#watchlist", "Watchlist"], ["portfolio", "#portfolio", "Portfolio"], ["today", "#today", "Today"], ["digest", "#digest", "Weekly digest"]],
+    mine: [["watch", "#watchlist", "Watchlist"], ["portfolio", "#portfolio", "Portfolio"], ["alerts", "#alerts", "Alerts"], ["digest", "#digest", "Digest"]],
   };
   const pageExists = (k) => (k === "emerging" ? !!D.emerging : ["analytics", "etfs", "watch"].includes(k) || !!EXTRA[k]);
   function worldOf(page) {
@@ -808,12 +831,22 @@
     // A question (several words, a question mark, or Hebrew) can also go to Ask, from the same box.
     const askable = () => { const v = q.value.trim(); return v.length > 2 && EXTRA.ask && (/\s/.test(v) || /[?\u0590-\u05ff]/.test(v)); };
     const askRow = (i) => `<a href="#ask" class="ask-row" data-ask role="option" aria-selected="${i === sel}"><span class="tk ask-tk" aria-hidden="true">?</span><span class="nm">Ask Trintel: <b translate="no">${esc(q.value.trim())}</b></span><span class="muted">Ask</span></a>`;
+    // A dictionary term that matches what was typed, shown under the stocks with its definition.
+    function dictHits() {
+      const t = q.value.trim().toLowerCase(), M = window.MRFINK_DICT;
+      if (t.length < 2 || !M) return [];
+      const he = window.MRFINK_LANG === "he";
+      const name = (x) => (he ? x[3] : x[1]);
+      const starts = (x) => [x[1], x[3]].some((n) => n.toLowerCase().split(/[\s(]+/).some((w) => w.startsWith(t)) || n.toLowerCase().startsWith(t));
+      return M.TERMS.filter(starts).slice(0, 2).map((x) => ({ name: name(x), def: he ? x[4] : x[2], key: x[1], he }));
+    }
+    const dictRow = (d) => `<a href="#dictionary/${encodeURIComponent(d.name)}" class="dict-row" role="option" translate="no" lang="${d.he ? "he" : "en"}"><span class="tk dict-tk" aria-hidden="true">Aa</span><span class="nm"><b>${esc(d.name)}</b><small>${esc(d.def.length > 110 ? d.def.slice(0, 108).replace(/\s\S*$/, "") + "…" : d.def)}</small></span><span class="muted">${d.he ? "מילון" : "Dictionary"}</span></a>`;
     function draw() {
-      const r = results(), ask = askable();
+      const r = results(), ask = askable(), dh = dictHits();
       box.innerHTML = (r.length
         ? r.map(({ s, held }, i) => `<a href="${s.href || `#t-${slugOf(s.ticker)}`}" role="option" aria-selected="${i === sel}">${s.href ? `<span class="tk" style="background:${mColor(s.manager)}">${esc(s.ticker)}</span>` : tkChip(s)}<span class="nm">${esc(niceName(s.name))}</span><span class="muted">${held > 0 ? usd(held) + " held" : held === -2 ? "ETF" : ""}</span></a>`).join("")
-        : ask ? "" : `<div class="empty">No holding matches “${esc(q.value)}”. Trintel covers the Big Three’s largest company holdings.</div>`)
-        + (ask ? askRow(r.length) : "");
+        : ask || dh.length ? "" : `<div class="empty">No holding matches “${esc(q.value)}”. Trintel covers the Big Three’s largest company holdings.</div>`)
+        + (ask ? askRow(r.length) : "") + dh.map(dictRow).join("");
       box.hidden = false;
       q.setAttribute("aria-expanded", "true");
     }
@@ -1099,10 +1132,10 @@
     const things = [bf.buysell, bf.sectors, bf.top10, bf.portfolio].filter(Boolean).slice(0, 3);
     const simple = state.density === "simple";
     const kpis = [
-      ["U.S. stock portfolio", `<b>${KV("b13f")}</b>`, "Form 13F, at today’s prices"],
-      ["Typical stake", pct(s.median, 1, false), `in a top‑${D.meta.topN} company`],
-      [`Net buying, top ${D.meta.topN}`, `<span class="${s.flow >= 0 ? "txt-up" : "txt-down"}">${usdS(s.flow)}</span>`, qlabel(D.meta.latest)],
-      [`Next report (${qlabel(nd.period)})`, dateL(nd.due), daysToDue > 0 ? `in ${daysToDue} days` : "due now, watching EDGAR"],
+      [tm("U.S. stock portfolio", "13F (Form 13F-HR)"), `<b>${KV("b13f")}</b>`, "Form 13F, at today’s prices"],
+      [tm("Typical stake", "Stake (ownership)"), pct(s.median, 1, false), `in a top‑${D.meta.topN} company`],
+      [tm(`Net buying, top ${D.meta.topN}`, "Net buying (net flow)"), `<span class="${s.flow >= 0 ? "txt-up" : "txt-down"}">${usdS(s.flow)}</span>`, qlabel(D.meta.latest)],
+      [tm(`Next report (${qlabel(nd.period)})`, "Filing lag"), dateL(nd.due), daysToDue > 0 ? `in ${daysToDue} days` : "due now, watching EDGAR"],
     ];
 
     $("app").innerHTML = `
@@ -1206,13 +1239,7 @@
         { key: "now", label: "Value today", cls: "c-val", get: (r) => heldNow(tk(r), r.shares) || r.value, render: (r) => `<b class="v">${live("val", tk(r), r.shares)}</b>` },
         { key: "weight", label: "% of book", cls: "hide-sm", get: (r) => r.value / total, render: (r) => `${pct(r.value / total, 2, false)}<span class="wbar"><i style="width:${(r.value / maxW) * 100}%"></i></span>` },
         { key: "own", label: big3 ? "Combined stake" : "Stake", cls: "c-own", get: (r) => r.ownership, render: (r) => `<span class="cell-l">${big3 ? "Combined stake" : "Stake"}</span> ${r.ownership == null ? '<span class="na">n/a</span>' : pct(r.ownership, 1, false)}` },
-        { key: "flow", label: "Last quarter", cls: "c-q", get: (r) => r.qoq && r.qoq.trade, render: (r) => {
-          if (!r.qoq) return "—";
-          if (r.qoq.status === "new") return '<span class="act new">New</span>';
-          const t = r.qoq.trade;
-          if (Math.abs(t) < 5e5) return '<span class="muted">Unchanged</span>';
-          return `<span class="qmove ${t > 0 ? "txt-up" : "txt-down"}"><small>${t > 0 ? "Bought" : "Sold"}</small> <b>${usdS(t)}</b></span>`;
-        } },
+        { key: "flow", label: "Last quarter", cls: "c-q", get: (r) => r.qoq && r.qoq.trade, render: (r) => (r.qoq ? qMove(r.qoq) : "—") },
       ];
     }
     if (state.tab === "overview") {
@@ -1486,7 +1513,7 @@
   }
   function drawBacktest() {
     const host = $("bt-chart");
-    if (!host || !BT) return;
+    if (!host || !BT || !host.offsetWidth) return;
     const c = BT.cohorts, g = BT.summary.growth3, n = g.screen.length;
     const dates = c.slice(0, n).map((x) => x.entry);
     const y = new Date(dates[n - 1]); y.setUTCMonth(y.getUTCMonth() + 3);
@@ -1546,19 +1573,27 @@
     const unpatterned = (() => { const keep = f.pattern; f.pattern = "all"; const r = emergingRows(); f.pattern = keep; return r; })();
     const counts = Object.keys(PATTERNS).map((k) => [k, unpatterned.filter((r) => r.pattern === k).length]);
 
-    $("app").innerHTML = `
-      <div class="main">
-        <div class="hero">
-          <nav class="crumbs" aria-label="Breadcrumb"><a href="#big3">Screens</a><span aria-hidden="true">›</span><span>Emerging</span></nav>
-          <h1>Emerging holdings</h1>
-          <p class="hero-sub">Small companies trading at $${f.pmin}–$${f.pmax} where BlackRock, Vanguard and State Street together own a growing share of the company</p>
-          <div class="figure"><span class="figure-value">${rows.length}</span><span class="muted">companies match · 13F data as of ${dateL(E.asOf)}</span></div>
-        </div>
-        <details class="callout" ${!simple && innerWidth > 640 ? "open" : ""}>
-          <summary><b>How to read this list</b><span class="muted"> · and its track record</span></summary>
-          An index fund owns about the same share of every company in its index, so differences in the Big Three’s stake come from index membership, share issuance and corporate events, not from a view on the company. Most gains here are one-quarter step-ups at the June Russell reconstitution, and those additions are announced in May, months before the 13F shows them. Treat this as a map of index money flowing into small caps, not as a buy list: the backtest below finds no reliable edge from buying it.
+    const emInfo = `<p>An index fund owns about the same share of every company in its index, so differences in the Big Three’s stake come from index membership, share issuance and corporate events, not from a view on the company. Most gains here are one-quarter step-ups at the June Russell reconstitution, and those additions are announced in May, months before the 13F shows them. Treat this as a map of index money flowing into small caps, not as a buy list: the backtest below finds no reliable edge from buying it.</p>
           <div id="em-track">${trackRecord()}</div>
-        </details>
+          <div class="ins-cols">
+            <section aria-labelledby="fun-h"><h3 id="fun-h">How the screen narrows</h3>
+              <dl class="kv">
+                <div><dt>Securities held</dt><dd>${(diag.held || 0).toLocaleString("en-US")}</dd></div>
+                <div><dt>Low price, growing position</dt><dd>${(diag.prefilter || 0).toLocaleString("en-US")}</dd></div>
+                <div><dt>Operating companies</dt><dd>${(diag.companies || 0).toLocaleString("en-US")}</dd></div>
+                <div><dt>No share count (left out)</dt><dd>${(diag.noSharesOutstanding || 0).toLocaleString("en-US")}</dd></div>
+                <div><dt>History not linkable (left out)</dt><dd>${(diag.unlinkedHistory || 0).toLocaleString("en-US")}</dd></div>
+                <div><dt>Passed: stake up ≥ ${(D.emerging.params.min_stake_change * 100).toFixed(0)} pp in a year</dt><dd>${(diag.passed || 0).toLocaleString("en-US")}</dd></div>
+                <div><dt>Matching your filters</dt><dd>${rows.length}</dd></div>
+              </dl></section>
+            <section aria-labelledby="pat-h"><h3 id="pat-h">Patterns</h3>
+              <div class="list prose">${Object.entries(PATTERNS).map(([k, [l, d]]) => `<div class="item"><span class="pat pat-${k}">${l}</span><span class="nm"><small>${esc(d)}</small></span><span></span></div>`).join("")}</div></section>
+          </div>
+          <section class="section bt" aria-labelledby="bt-h" id="bt">${backtestSection()}</section>`;
+
+    $("app").innerHTML = `
+      <div class="main ins-main">
+        ${insHead("Emerging holdings", `Small companies trading at $${f.pmin}–$${f.pmax} where BlackRock, Vanguard and State Street together own a growing share of the company. ${rows.length} match · 13F data as of ${dateL(E.asOf)}.`, emInfo)}
         <details class="filter-box" ${!simple || !emIsDefault() ? "open" : ""}><summary><span>Filters</span>${emIsDefault() ? "" : '<span class="filter-on">on</span>'}</summary>
         <div class="filters" role="group" aria-label="Screen filters">
           <label>Price <input id="em-pmin" type="number" min="0" step="1" value="${f.pmin}"> – <input id="em-pmax" type="number" min="1" step="1" value="${f.pmax}"></label>
@@ -1585,30 +1620,7 @@
         </table></div>
         ${sorted.length > f.limit ? `<button type="button" class="more" id="em-more" style="border:1px solid var(--line);border-radius:var(--radius)">Show all ${sorted.length} companies</button>` : ""}
         <p class="foot">Stake = combined shares held by the three managers ÷ shares outstanding at the quarter end (SEC XBRL balance sheet), so offerings and splits do not count as buying. pp = percentage points. “Buying” shows which managers raised their own stake over the year. Net buying is the change in shares valued at the quarter-end price. Prices and market caps are live. 13F reports lag the quarter by up to 45 days. Not investment advice.</p>
-        <section class="section bt" aria-labelledby="bt-h" id="bt">${backtestSection()}</section>
-      </div>
-      <aside class="rail" aria-label="About the screen">
-        <section class="card" aria-labelledby="fun-h">
-          <div class="card-head"><h2 id="fun-h">How the screen narrows</h2></div>
-          <dl class="kv">
-            <div><dt>Securities held</dt><dd>${(diag.held || 0).toLocaleString("en-US")}</dd></div>
-            <div><dt>Low price, growing position</dt><dd>${(diag.prefilter || 0).toLocaleString("en-US")}</dd></div>
-            <div><dt>Operating companies</dt><dd>${(diag.companies || 0).toLocaleString("en-US")}</dd></div>
-            <div><dt>No share count (left out)</dt><dd>${(diag.noSharesOutstanding || 0).toLocaleString("en-US")}</dd></div>
-            <div><dt>History not linkable (left out)</dt><dd>${(diag.unlinkedHistory || 0).toLocaleString("en-US")}</dd></div>
-            <div><dt>Passed: stake up ≥ ${(D.emerging.params.min_stake_change * 100).toFixed(0)} pp in a year</dt><dd>${(diag.passed || 0).toLocaleString("en-US")}</dd></div>
-            <div><dt>Matching your filters</dt><dd>${rows.length}</dd></div>
-          </dl>
-        </section>
-        <section class="card" aria-labelledby="pat-h">
-          <div class="card-head"><h2 id="pat-h">Patterns</h2></div>
-          <div class="list prose">${Object.entries(PATTERNS).map(([k, [l, d]]) => `<div class="item"><span class="pat pat-${k}">${l}</span><span class="nm"><small>${esc(d)}</small></span><span></span></div>`).join("")}</div>
-        </section>
-        <section class="card" aria-labelledby="top-em-h">
-          <div class="card-head"><h2 id="top-em-h">Largest stake gains</h2></div>
-          <div class="list">${rows.slice().sort((a, b) => b.stakeChangeYoY - a.stakeChangeYoY).slice(0, 6).map((r) => { const o = emSec(r); return `<a href="${emLink(r)}">${tkChip(o)}<span class="nm"><b>${esc(niceName(o.name))}</b><small>${pct(r.stake, 1, false)} owned by the Big Three</small></span><span class="rt"><b class="txt-up">${pp(r.stakeChangeYoY)}</b><small class="muted">a year</small></span></a>`; }).join("")}</div>
-        </section>
-      </aside>`;
+      </div>`;
 
     const app = $("app");
     const num0 = (id) => parseFloat($(id).value);
@@ -1636,6 +1648,7 @@
     $("em-more")?.addEventListener("click", () => { f.limit = Infinity; render(); });
     $("export-em").addEventListener("click", exportEmerging);
     wireDensity($("app"));
+    wireInfo();
     drawBacktest();
     app.querySelectorAll("[data-emsort]").forEach((b) => b.addEventListener("click", () => {
       const k = b.dataset.emsort;
@@ -1678,9 +1691,11 @@
     const yoy = (a, b) => (a != null && b ? a / b - 1 : null);
 
     const ownRow = (label, mark, h, extra = "", vid = null) => {
+      const fc = state.density === "full" ? "" : ' class="fullcol"';
       if (!h) return `<tr><td class="l">${mark}${label}</td><td colspan="8" class="na l">Not held</td></tr>`;
       const cur = lastOf(h);
-      return `<tr${extra}><td class="l">${mark}${label}</td><td>${usd(cur[1])}</td><td>${live("val", s.ticker, cur[0])}</td><td>${num(cur[0])}</td><td>${h.ownership == null ? "n/a" : pct(h.ownership, 2, false)}</td><td>${h.rank ? "#" + h.rank : "—"}</td><td>${h.qoq ? pill(h.qoq.dSharesPct, { sm: true }) + (vid && D.views[vid] ? styleTag(styleOf(h.qoq.dSharesPct, h.qoq.status, D.views[vid].flowBase), D.views[vid].flowBase) : "") : "—"}</td><td>${h.yoy ? pill(h.yoy.dSharesPct, { sm: true }) : "—"}</td><td>${signed(h.inception.dSharesPct)} <span class="muted">from ${qshort(h.inception.period)}</span></td></tr>`;
+      const q = h.qoq ? (state.density === "full" ? pill(h.qoq.dSharesPct, { sm: true }) + (vid && D.views[vid] ? styleTag(styleOf(h.qoq.dSharesPct, h.qoq.status, D.views[vid].flowBase), D.views[vid].flowBase) : "") : qMove(h.qoq)) : "—";
+      return `<tr${extra}><td class="l">${mark}${label}</td><td${fc}>${usd(cur[1])}</td><td>${live("val", s.ticker, cur[0])}</td><td${fc}>${num(cur[0])}</td><td>${h.ownership == null ? "n/a" : pct(h.ownership, 2, false)}</td><td${fc}>${h.rank ? "#" + h.rank : "—"}</td><td>${q}</td><td${fc}>${h.yoy ? pill(h.yoy.dSharesPct, { sm: true }) : "—"}</td><td${fc}>${signed(h.inception.dSharesPct)} <span class="muted">from ${qshort(h.inception.period)}</span></td></tr>`;
     };
     const notes = [];
     (s.splits || []).forEach((sp) => notes.push(sp.ratio >= 1
@@ -1694,38 +1709,56 @@
     const fye = s.fiscalYearEnd ? new Date(Date.UTC(2000, +s.fiscalYearEnd.slice(0, 2) - 1, +s.fiscalYearEnd.slice(2))).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "—";
     const b3 = holder(c, "big3");
 
-    $("app").innerHTML = `
-      <div class="main">
-        ${coNav(s)}
-        <div class="panel hero-panel co-panel">
-        <div class="hero">
-          <p class="eyebrow">${tkChip(s)}<span>${esc([s.exchange ? EXCH(s.exchange) : "", s.industry || s.sector || ""].filter(Boolean).join(" · "))}</span></p>
-          <h1>${esc(niceName(s.name))}</h1>
-          <div class="figure" id="co-figure">${coFigure(s)}</div>
-          <p class="figure-note">${live("stamp", s.ticker)} · 13F quarter-end price ${price(s.price)} on ${dateL(D.meta.latest)}</p>
-          <div class="cta co-acts"><button type="button" class="btn btn-primary follow" data-follow="${esc(s.ticker)}" aria-pressed="${isWatched(s.ticker)}">${isWatched(s.ticker) ? "★ Following" : "☆ Follow"}</button><button type="button" class="btn follow" id="co-alerts" aria-expanded="false" aria-controls="alert-panel">🔔 Alerts</button></div>
-          <div class="alert-panel" id="alert-panel" hidden>${alertPanel(s)}</div>
-        </div>
-        <div class="chart-block">
-          ${(state.coMode === "price" ? pxRangeBar : rangeBar)(`<div class="toggles" role="group" aria-label="Chart metric">${[["price", "Price"], ["shares", "Shares held"], ["value", "Value held"]].map(([k, l]) => `<button type="button" class="chip" data-co-mode="${k}" aria-pressed="${state.coMode === k}">${l}</button>`).join("")}${state.coMode === "price" && s.ticker !== "SPY" ? `<button type="button" class="chip cmp" data-cmp aria-pressed="${state.cmp}">vs S&amp;P 500</button>` : ""}</div>`)}
-          ${state.coMode !== "price" ? `<div class="legend">${MGRS.filter((id) => holder(c, id)).map((id) => `<span><i style="background:${mColor(id)}"></i>${MGR_NAME[id]}</span>`).join("")}</div>` : ""}
-          <div class="chart" id="co-chart"></div>
-          ${state.coMode !== "price" && (s.splits || []).length ? `<p class="figure-note">Share counts split-adjusted for ${(s.splits || []).map((sp) => (sp.ratio >= 1 ? `${sp.ratio}:1` : `1:${Math.round(1 / sp.ratio)}`) + " in " + qlabel(sp.period)).join(" and ")}.</p>` : ""}
-        </div>
-        </div>
+    const tab = CO_TABS.some(([k]) => k === state.coTab) ? state.coTab : "overview";
+    const full = state.density === "full";
+    const fc = full ? "" : " fullcol";
+    const extra = (k) => EXTRA_CO.filter((x) => x.tab === k).map((x) => { try { return x.fn(s) || ""; } catch (e) { return ""; } }).join("");
+    const kv = (label, val, key) => `<div><dt>${key ? tm(label, key) : label}</dt><dd>${val}</dd></div>`;
+    const panes = {
+      overview: () => `
+        <section class="section" aria-labelledby="cks-h">
+          <h2 id="cks-h" class="sr">Key stats</h2>
+          <div class="kpis home-kpis co-kpis">
+            <div class="kpi"><span class="kl">${tm("Market cap", "Market capitalization (market cap)")}</span><span class="kv2">${live("mcap", s.ticker)}</span></div>
+            <div class="kpi"><span class="kl">${tm("P/E ratio", "P/E ratio")}</span><span class="kv2">${live("pe", s.ticker)}</span></div>
+            <div class="kpi"><span class="kl">${tm("Net margin", "Profit margin")}</span><span class="kv2">${pct(f.netMargin, 1, false)}</span></div>
+            <div class="kpi"><span class="kl">${tm("Big Three stake", "Stake (ownership)")}</span><span class="kv2">${b3?.ownership == null ? "n/a" : pct(b3.ownership, 1, false)}</span></div>
+          </div>
+          <details class="info co-more"><summary><span class="info-i">i</span>More data</summary>
+            <dl class="kv">
+              ${kv("Previous close", price(Q[s.ticker]?.prevClose))}
+              <div class="kv-range"><dt>Day range</dt><dd>${live("dayr", s.ticker)}</dd></div>
+              <div class="kv-range"><dt>${tm("52-week range", "52-week range")}</dt><dd>${live("yearr", s.ticker)}</dd></div>
+              ${kv("Volume", Q[s.ticker]?.volume ? num(Q[s.ticker].volume) : "—", "Volume")}
+              ${kv("Price / sales", live("ps", s.ticker), "P/S and FCF yield")}
+              ${fin ? "" : kv("FCF yield", live("fcfy", s.ticker), "P/S and FCF yield")}
+              ${kv("Revenue (TTM)", usd(f.revenueTTM), "Trailing twelve months (TTM)")}
+              ${fin ? "" : kv("Net cash", f.netCash == null ? "—" : usdS(f.netCash))}
+              ${kv("Shares outstanding", f.sharesOutstanding ? num(f.sharesOutstanding) : "n/a", "Shares outstanding")}
+              ${kv("Fiscal year end", fye)}
+              ${kv("CUSIP", esc(c), "CUSIP")}
+            </dl>
+          </details>
+        </section>
         ${emergingSection(s)}
-        ${fundsSection(s)}
-        ${insidersSection(s)}
-        ${EXTRA_CO.map((f) => { try { return f(s) || ""; } catch (e) { return ""; } }).join("")}
+        ${coLatest(s)}`,
+      ownership: () => `
         <section class="section" aria-labelledby="own-h">
-          <div class="section-head"><h2 id="own-h">Big Three ownership</h2><span class="note">${qlabel(D.meta.latest)} 13F filings</span></div>
-          <div class="table-scroll flat"><table class="own-table">
-            <thead><tr><th class="l" scope="col">Manager</th><th scope="col">13F value</th><th scope="col">Value today</th><th scope="col">Shares</th><th scope="col">Stake</th><th scope="col">Rank</th><th scope="col">QoQ shares</th><th scope="col">YoY shares</th><th scope="col">Since first held</th></tr></thead>
+          <div class="section-head"><h2 id="own-h">Big Three ownership</h2><span class="note">${qlabel(D.meta.latest)} 13F filings</span><div class="tbl-tools">${densityToggle()}</div></div>
+          <div class="table-scroll flat"><table class="own-table${full ? "" : " simple"}">
+            <thead><tr><th class="l" scope="col">Manager</th><th class="${fc.trim()}" scope="col">13F value</th><th scope="col">Value today</th><th class="${fc.trim()}" scope="col">Shares</th><th scope="col">${tm("Stake", "Stake (ownership)")}</th><th class="${fc.trim()}" scope="col">Rank</th><th scope="col">${full ? "QoQ shares" : "Last quarter"}</th><th class="${fc.trim()}" scope="col">YoY shares</th><th class="${fc.trim()}" scope="col">Since first held</th></tr></thead>
             <tbody>${MGRS.map((id) => ownRow(MGR_NAME[id], dot(id), holder(c, id), "", id)).join("")}${ownRow("Big Three", "", b3, ' class="total"', "big3")}</tbody>
           </table></div>
           ${ownersDonut(c)}
           ${latestG.length ? `<div class="g13"><b>Latest Schedule 13G stakes</b>${latestG.map((g) => `<span>${dot(g.manager)}${esc(g.reporter)}: <b>${pct(g.percent, 2, false)}</b> of the class as of ${dateL(g.eventDate)} · <a href="${g.url}" target="_blank" rel="noopener">filed ${dateL(g.filed)}</a></span>`).join("")}</div>` : ""}
         </section>
+        ${fundsSection(s)}
+        ${extra("ownership")}`,
+      activity: () => `
+        ${insidersSection(s)}
+        ${extra("activity")}
+        <div class="co-grid2">${feedCard(s.ticker)}${newsCard(s.ticker)}</div>`,
+      financials: () => `
         ${f.available ? `<section class="section" aria-labelledby="fin-h">
           <div class="section-head"><h2 id="fin-h">Financials</h2><span class="note">From SEC XBRL filings</span></div>
           <div class="fin">
@@ -1734,70 +1767,74 @@
               <table class="fin-table">
                 <thead><tr><th class="l" scope="col">Quarter (USD)</th><th scope="col">${lq ? monthL(lq.end) : ""}</th><th scope="col">Y/Y change</th></tr></thead>
                 <tbody>
-                  <tr><td class="l">Revenue</td><td>${usd(lq?.revenue)}</td><td>${pill(yoy(lq?.revenue, yq?.revenue), { sm: true })}</td></tr>
-                  <tr><td class="l">Net income</td><td>${usd(lq?.netIncome)}</td><td>${lq?.netIncome > 0 && yq?.netIncome > 0 ? pill(yoy(lq.netIncome, yq.netIncome), { sm: true }) : '<span class="na">n.m.</span>'}</td></tr>
-                  <tr><td class="l">Net margin</td><td>${lq?.netIncome != null ? pct(lq.netIncome / lq.revenue, 1, false) : "—"}</td><td>${lq?.netIncome != null && yq?.netIncome != null ? signed(lq.netIncome / lq.revenue - yq.netIncome / yq.revenue, (x) => (x > 0 ? "+" : "") + (x * 100).toFixed(1) + " pts") : "—"}</td></tr>
+                  <tr><td class="l">${tm("Revenue", "Revenue")}</td><td>${usd(lq?.revenue)}</td><td>${pill(yoy(lq?.revenue, yq?.revenue), { sm: true })}</td></tr>
+                  <tr><td class="l">${tm("Net income", "Net income")}</td><td>${usd(lq?.netIncome)}</td><td>${lq?.netIncome > 0 && yq?.netIncome > 0 ? pill(yoy(lq.netIncome, yq.netIncome), { sm: true }) : '<span class="na">n.m.</span>'}</td></tr>
+                  <tr><td class="l">${tm("Net margin", "Profit margin")}</td><td>${lq?.netIncome != null ? pct(lq.netIncome / lq.revenue, 1, false) : "—"}</td><td>${lq?.netIncome != null && yq?.netIncome != null ? signed(lq.netIncome / lq.revenue - yq.netIncome / yq.revenue, (x) => (x > 0 ? "+" : "") + (x * 100).toFixed(1) + " pts") : "—"}</td></tr>
                 </tbody>
               </table>
               <table class="fin-table">
                 <thead><tr><th class="l" scope="col">Trailing 12 months</th><th scope="col">${dateL(f.asOf)}</th><th scope="col">Y/Y change</th></tr></thead>
                 <tbody>
                   <tr><td class="l">Revenue</td><td>${usd(f.revenueTTM)}</td><td>${pill(f.revenueGrowth, { sm: true })}</td></tr>
-                  <tr><td class="l">Diluted EPS</td><td>${dollars(f.epsTTM)}</td><td>${f.epsGrowth == null ? '<span class="na">n.m.</span>' : pill(f.epsGrowth, { sm: true })}</td></tr>
-                  ${fin ? "" : `<tr><td class="l">Free cash flow</td><td>${usd(f.fcfTTM)}</td><td class="muted">${f.fcfMargin == null ? "" : pct(f.fcfMargin, 1, false) + " margin"}</td></tr>`}
+                  <tr><td class="l">${tm("Diluted EPS", "EPS (earnings per share)")}</td><td>${dollars(f.epsTTM)}</td><td>${f.epsGrowth == null ? '<span class="na">n.m.</span>' : pill(f.epsGrowth, { sm: true })}</td></tr>
+                  ${fin ? "" : `<tr><td class="l">${tm("Free cash flow", "Free cash flow (FCF)")}</td><td>${usd(f.fcfTTM)}</td><td class="muted">${f.fcfMargin == null ? "" : pct(f.fcfMargin, 1, false) + " margin"}</td></tr>`}
                   ${fin ? "" : `<tr><td class="l">Gross margin</td><td>${pct(f.grossMargin, 1, false)}</td><td></td></tr><tr><td class="l">Operating margin</td><td>${pct(f.operatingMargin, 1, false)}</td><td></td></tr>`}
-                  <tr><td class="l">Return on equity</td><td>${pct(f.roe, 1, false)}</td><td></td></tr>
+                  <tr><td class="l">${tm("Return on equity", "Return on equity (ROE)")}</td><td>${pct(f.roe, 1, false)}</td><td></td></tr>
                 </tbody>
               </table>
             </div>
           </div>
           ${fin ? '<p class="foot">Bank or insurer: gross margin, free cash flow and leverage are not comparable with industrial companies and are left out.</p>' : ""}
         </section>` : `<section class="section"><h2>Financials</h2><p class="foot">${esc(f.reason || "No XBRL fundamentals found for this issuer.")}</p></section>`}
+        <section class="section" aria-labelledby="sim-h">
+          <div class="section-head"><h2 id="sim-h">More ${esc(s.sector || "holdings")}</h2></div>
+          <div class="list co-sim">${view().rows.filter((r) => sec(r.cusip).sector === s.sector && r.cusip !== c).slice(0, 5).map((r) => { const o = sec(r.cusip); return `<a href="#t-${slugOf(o.ticker)}">${tkChip(o)}<span class="nm"><b>${esc(niceName(o.name))}</b><small>${usd(r.value)} held by ${esc(MGR_NAME[state.view])}</small></span><span class="rt">${r.qoq ? pill(r.qoq.dSharesPct, { sm: true }) : ""}</span></a>`; }).join("") || '<div class="item"><span></span><span class="nm"><small>No other top-${D.meta.topN} holdings in this sector.</small></span><span></span></div>'}</div>
+        </section>
         <section class="section" aria-labelledby="notes-h">
           <h2 id="notes-h">Notes</h2>
           <ul class="notes">${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
           ${s.cik ? `<p class="foot"><a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${s.cik}&owner=include&count=40" target="_blank" rel="noopener">All ${esc(s.ticker)} filings on EDGAR</a></p>` : ""}
-        </section>
-      </div>
-      <aside class="rail" aria-label="Key stats">
-        <section class="card" aria-labelledby="cks-h">
-          <div class="card-head"><h2 id="cks-h">Key stats</h2></div>
-          <dl class="kv">
-            <div><dt>Previous close</dt><dd>${price(Q[s.ticker]?.prevClose)}</dd></div>
-            <div class="kv-range"><dt>Day range</dt><dd>${live("dayr", s.ticker)}</dd></div>
-            <div class="kv-range"><dt>52-week range</dt><dd>${live("yearr", s.ticker)}</dd></div>
-            <div><dt>Volume</dt><dd>${Q[s.ticker]?.volume ? num(Q[s.ticker].volume) : "—"}</dd></div>
-            <div><dt>Market cap</dt><dd>${live("mcap", s.ticker)}</dd></div>
-            <div><dt>P/E ratio</dt><dd>${live("pe", s.ticker)}</dd></div>
-            <div><dt>Price / sales</dt><dd>${live("ps", s.ticker)}</dd></div>
-            ${fin ? "" : `<div><dt>FCF yield</dt><dd>${live("fcfy", s.ticker)}</dd></div>`}
-            <div><dt>Revenue (TTM)</dt><dd>${usd(f.revenueTTM)}</dd></div>
-            <div><dt>Net margin</dt><dd>${pct(f.netMargin, 1, false)}</dd></div>
-            ${fin ? "" : `<div><dt>Net cash</dt><dd>${f.netCash == null ? "—" : usdS(f.netCash)}</dd></div>`}
-            <div><dt>Big Three stake</dt><dd>${b3?.ownership == null ? "n/a" : pct(b3.ownership, 1, false)}</dd></div>
-            <div><dt>Shares outstanding</dt><dd>${f.sharesOutstanding ? num(f.sharesOutstanding) : "n/a"}</dd></div>
-            <div><dt>Fiscal year end</dt><dd>${fye}</dd></div>
-            <div><dt>CUSIP</dt><dd>${esc(c)}</dd></div>
-          </dl>
-        </section>
-        ${newsCard(s.ticker)}
-        ${feedCard(s.ticker)}
-        <section class="card" aria-labelledby="sim-h">
-          <div class="card-head"><h2 id="sim-h">More ${esc(s.sector || "holdings")}</h2></div>
-          <div class="list">${view().rows.filter((r) => sec(r.cusip).sector === s.sector && r.cusip !== c).slice(0, 5).map((r) => { const o = sec(r.cusip); return `<a href="#t-${slugOf(o.ticker)}">${tkChip(o)}<span class="nm"><b>${esc(niceName(o.name))}</b><small>${usd(r.value)} held by ${esc(MGR_NAME[state.view])}</small></span><span class="rt">${r.qoq ? pill(r.qoq.dSharesPct, { sm: true }) : ""}</span></a>`; }).join("") || '<div class="item"><span></span><span class="nm"><small>No other top-${D.meta.topN} holdings in this sector.</small></span><span></span></div>'}</div>
-        </section>
-      </aside>`;
+        </section>`,
+    };
+    const on = isWatched(s.ticker);
+
+    $("app").innerHTML = `
+      <div class="main co-main">
+        ${coNav(s)}
+        <div class="panel hero-panel co-panel">
+        <div class="hero">
+          <p class="eyebrow">${tkChip(s)}<span>${esc([s.exchange ? EXCH(s.exchange) : "", s.industry || s.sector || ""].filter(Boolean).join(" · "))}</span></p>
+          <div class="co-title"><h1>${esc(niceName(s.name))}</h1><span class="co-acts"><button type="button" class="star follow" data-follow="${esc(s.ticker)}" aria-pressed="${on}" aria-expanded="false" aria-controls="alert-panel" title="${on ? "Following: alerts" : "Follow"}" aria-label="${on ? "Following" : "Follow"}">${on ? "★" : "☆"}</button></span></div>
+          <div class="figure" id="co-figure">${coFigure(s)}</div>
+          <p class="figure-note">${live("stamp", s.ticker)} · 13F quarter-end price ${price(s.price)} on ${dateL(D.meta.latest)}</p>
+          <div class="alert-panel" id="alert-panel" hidden>${alertPanel(s)}</div>
+          ${coAnswer(s)}
+        </div>
+        <div class="chart-block">
+          ${(state.coMode === "price" ? pxRangeBar : rangeBar)(`<div class="toggles" role="group" aria-label="Chart metric">${[["price", "Price"], ["shares", "Shares held"], ["value", "Value held"]].map(([k, l]) => `<button type="button" class="chip" data-co-mode="${k}" aria-pressed="${state.coMode === k}">${l}</button>`).join("")}${state.coMode === "price" && s.ticker !== "SPY" ? `<button type="button" class="chip cmp" data-cmp aria-pressed="${state.cmp}">vs S&amp;P 500</button>` : ""}</div>`)}
+          ${state.coMode !== "price" ? `<div class="legend">${MGRS.filter((id) => holder(c, id)).map((id) => `<span><i style="background:${mColor(id)}"></i>${MGR_NAME[id]}</span>`).join("")}</div>` : ""}
+          <div class="chart" id="co-chart"></div>
+          ${state.coMode !== "price" && (s.splits || []).length ? `<p class="figure-note">Share counts split-adjusted for ${(s.splits || []).map((sp) => (sp.ratio >= 1 ? `${sp.ratio}:1` : `1:${Math.round(1 / sp.ratio)}`) + " in " + qlabel(sp.period)).join(" and ")}.</p>` : ""}
+        </div>
+        </div>
+        <div class="co-tabs" role="tablist" aria-label="Company sections">${CO_TABS.map(([k, l]) => `<button type="button" role="tab" class="co-tab" data-co-tab="${k}" id="cot-${k}" aria-selected="${tab === k}" aria-controls="co-pane">${l}</button>`).join("")}</div>
+        <div class="co-pane" id="co-pane" role="tabpanel" aria-labelledby="cot-${tab}">${panes[tab]()}</div>
+      </div>`;
 
     drawCoChart(s);
-    if (f.available && q.length) finChart($("fin-chart"), q);
+    if (f.available && q.length && $("fin-chart")) finChart($("fin-chart"), q);
     const app = $("app");
     wireCommon(app);
     app.querySelectorAll("[data-co-mode]").forEach((b) => b.addEventListener("click", () => { state.coMode = b.dataset.coMode; render(); }));
-    $("co-alerts").addEventListener("click", (e) => {
-      const p = $("alert-panel");
-      p.hidden = !p.hidden;
-      e.currentTarget.setAttribute("aria-expanded", String(!p.hidden));
-    });
+    wireDensity(app);
+    app.querySelectorAll("[data-co-tab]").forEach((b) => b.addEventListener("click", () => {
+      state.coTab = b.dataset.coTab;
+      const h = `t-${state.slug}${state.coTab === "overview" ? "" : "/" + state.coTab}`;
+      history.replaceState(null, "", "#" + h); lastHash = h;
+      render();
+      const bar = app.querySelector(".co-tabs");
+      if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: "start" });
+    }));
     $("alert-panel").addEventListener("click", (e) => { if (e.target.closest("[data-open-notify]")) { e.stopPropagation(); openNotify(); } });
     app.querySelector("[data-cmp]")?.addEventListener("click", () => {
       state.cmp = !state.cmp;
@@ -1843,6 +1880,39 @@
         <tbody>${rows}</tbody>
       </table></div>
       <p class="foot">Flagship index funds of each manager (S&amp;P 500, total market, mid and small cap, Russell 2000). Funds report each quarter-end month about 60 days later; dates differ by fiscal calendar. “vs prior report” compares shares with the fund’s previous public N-PORT.</p>
+    </section>`;
+  }
+
+  const CO_TABS = [["overview", "Overview"], ["ownership", "Ownership"], ["activity", "Activity"], ["financials", "Financials"]];
+  /** The answer to "how much of this do the Big Three own", in one or two plain sentences. */
+  function coAnswer(s) {
+    const b = holder(s.cusip, "big3");
+    if (!b) return "";
+    const cur = lastOf(b);
+    const v = heldNow(s.ticker, cur[0]) || cur[1];
+    const first = b.ownership != null
+      ? `The Big Three own ${pct(b.ownership, 1, false)} of the company, worth ${usd(v)} at today’s price.`
+      : `The Big Three hold ${usd(v)} of ${s.ticker} at today’s price.`;
+    const q = b.qoq;
+    const t = q && q.trade;
+    const second = !q ? "" : q.status === "new" ? "They first bought it last quarter."
+      : Math.abs(t) < 5e5 ? "Last quarter their holding was about unchanged."
+      : t > 0 ? `Last quarter they bought more: ${usdS(t)}.` : `Last quarter they sold some: ${usdS(t)}.`;
+    return `<p class="co-answer"><span>${esc(first)}</span>${second ? ` <span class="${t > 0 || q.status === "new" ? "txt-up" : t < 0 && Math.abs(t) >= 5e5 ? "txt-down" : ""}">${esc(second)}</span>` : ""}</p>`;
+  }
+  /** The three newest filings and headlines about the company, with a way to the rest. */
+  function coLatest(s) {
+    const t = s.ticker;
+    const seen = new Set();
+    const filings = (D.feed || []).filter((e) => (e.tickers || []).includes(t)).concat((bySlug(slugOf(t)) || {}).filings || [])
+      .filter((e) => !seen.has(e.accession) && seen.add(e.accession))
+      .map((e) => ({ iso: e.accepted, html: (() => { const [a, b2] = feedTitle(e); return `<a href="${e.url}" target="_blank" rel="noopener"><span class="badge ${e.kind === "13g" || (e.kind === "8k" && e.key) ? "f13g" : "frep"}">${esc(e.form.replace("SCHEDULE ", "").replace("SC ", ""))}</span><span class="nm"><b>${esc(a)}</b><small>${esc(b2)}</small></span><span class="rt muted">${ago(e.accepted)}</span></a>`; })() }));
+    const news = needNews() ? (((NEWS.companies || {})[t] || {}).items || []).map((i) => ({ iso: isoOf(i.t), html: newsRow({ h: i.h, u: i.u, src: i.s, iso: isoOf(i.t) }) })) : [];
+    const all = filings.concat(news).sort((a, b) => (a.iso < b.iso ? 1 : -1)).slice(0, 3);
+    if (!all.length) return "";
+    return `<section class="card co-latest" aria-labelledby="cl-h">
+      <div class="card-head"><h2 id="cl-h">What’s new</h2><button type="button" class="linkbtn" data-co-tab="activity">All filings and news</button></div>
+      <div class="list wrap">${all.map((x) => x.html).join("")}</div>
     </section>`;
   }
 
@@ -1964,8 +2034,8 @@
       : browserOn ? `${t} is in your watchlist: new filings show as notifications while Trintel is open. Turn on push notifications to get them with the site closed.`
       : `${t} is in your watchlist. Turn on notifications to hear about each new filing.`;
     const btn = !on ? `<button type="button" class="btn primary" data-follow="${t}" aria-pressed="false">☆ Follow ${t}</button>`
-      : pushOn ? "" : `<button type="button" class="btn primary" data-open-notify>Turn on notifications</button>`;
-    return `<div class="ap-row"><div><b>Notifications for ${t}</b><p>${text}</p></div>${btn}</div>`;
+      : (pushOn ? "" : `<button type="button" class="btn primary" data-open-notify>Turn on notifications</button>`) + `<button type="button" class="btn" data-unwatch="${t}">Unfollow</button>`;
+    return `<div class="ap-row"><div><b>Notifications for ${t}</b><p>${text}</p></div><div class="ap-btns">${btn}</div></div>`;
   }
   /** Watched companies outside the main feed: check their own file for new filings every 5 minutes. */
   let watchCheckAt = 0;
@@ -2123,12 +2193,12 @@
     const trimmed = rows.filter((r) => r.qoq && ["trimmed", "exited"].includes(r.qoq.status)).length;
     const secs = sectorAgg(rows), s50 = rows.reduce((a, r) => a + r.value, 0);
     const k = [
-      ["13F portfolio value", `<span data-live="b13f" data-t="${state.an.view}">${liveVal("b13f", state.an.view)}</span>`, `at today’s prices · ${usd(last)} on ${dateL(D.meta.latest)}, ${signed(last / prev - 1)} vs ${qlabel(D.meta.periods[n - 2])}`],
+      [tm("13F portfolio value", "13F (Form 13F-HR)"), `<span data-live="b13f" data-t="${state.an.view}">${liveVal("b13f", state.an.view)}</span>`, `at today’s prices · ${usd(last)} on ${dateL(D.meta.latest)}, ${signed(last / prev - 1)} vs ${qlabel(D.meta.periods[n - 2])}`],
       ["Positions", v.positions.toLocaleString("en-US"), "securities in the filings"],
-      ["Top 10 weight", pct(top10 / last, 1, false), "of the whole portfolio"],
-      [`Net buying, top ${D.meta.topN}`, `<span class="${flow >= 0 ? "txt-up" : "txt-down"}">${usdS(flow)}</span>`, "Δ shares × quarter-end price"],
-      ["Added / trimmed", `<span class="pair"><span class="txt-up">${added}</span><span class="muted">/</span><span class="txt-down">${trimmed}</span></span>`, `of the top ${D.meta.topN}`],
-      ["Largest sector", esc(SHORT_SECTOR[secs[0].label] || secs[0].label), `${pct(secs[0].value / s50, 1, false)} of the top ${D.meta.topN}`],
+      [tm("Top 10 weight", "Concentration"), pct(top10 / last, 1, false), "of the whole portfolio"],
+      [tm(`Net buying, top ${D.meta.topN}`, "Net buying (net flow)"), `<span class="${flow >= 0 ? "txt-up" : "txt-down"}">${usdS(flow)}</span>`, "Δ shares × quarter-end price"],
+      [tm("Added / trimmed", "Added, trimmed, new, sold out"), `<span class="pair"><span class="txt-up">${added}</span><span class="muted">/</span><span class="txt-down">${trimmed}</span></span>`, `of the top ${D.meta.topN}`],
+      [tm("Largest sector", "Sector"), esc(SHORT_SECTOR[secs[0].label] || secs[0].label), `${pct(secs[0].value / s50, 1, false)} of the top ${D.meta.topN}`],
     ];
     return `<div class="kpis">${k.map(([l, val, sub]) => `<div class="kpi"><span class="kl">${l}</span><span class="kv2">${val}</span><span class="ks">${sub}</span></div>`).join("")}</div>`;
   }
@@ -2393,18 +2463,20 @@
         <td>${insNet(s)}</td>
         <td><button type="button" class="btn" data-unwatch="${esc(s.ticker)}" aria-label="Remove ${esc(s.ticker)}">Remove</button></td>
       </tr>`).join("");
-    $("app").innerHTML = `<div class="main">
+    const blk = WATCH_EXTRA.map((f) => f()).filter(Boolean);
+    $("app").innerHTML = `<div class="main fy-main">
         <div class="hero">
           <h1>Watchlist</h1>
           <p class="hero-sub">Companies you follow, with live prices. Kept in this browser.</p>
         </div>
+        ${blk.map((b) => b.strip).join("")}
         ${items.length ? `<div class="tools em-tools">${exportBtn("export-watch")}</div>` : ""}
         ${items.length ? `<div class="table-scroll"><table class="tbl">
           <thead><tr><th class="l fz fz-em" scope="col">Company</th><th scope="col">Price</th><th scope="col">Today</th><th scope="col">Market cap</th><th scope="col" class="sep">Big Three stake</th><th scope="col">Since 13F</th><th scope="col" title="Open-market insider buying minus selling, last 90 days (Form 4)">Insiders 90d</th><th scope="col"><span class="sr">Remove</span></th></tr></thead>
           <tbody>${body}</tbody></table></div>
-          <p class="foot">Since 13F is the price change from the quarter-end price in the latest 13F (${dateL(D.meta.latest)}). Each company page has a 🔔 Alerts button for its phone channel.</p>
-          ${watchFilings(items)}`
-        : `<p class="empty-state">No companies yet. Open any company and tap <b>☆ Follow</b> to keep it here with a live price.</p>`}
+          <p class="foot">Since 13F is the price change from the quarter-end price in the latest 13F (${dateL(D.meta.latest)}). Tap ★ on a company page to choose its alerts.</p>
+          ${blk.length ? blk.map((b) => b.feed).join("") : watchFilings(items)}`
+        : `<p class="empty-state">No companies yet. Open any company and tap ☆ to keep it here with a live price.</p>${blk.map((b) => b.feed).join("")}`}
       </div>`;
     $("app").querySelectorAll("tbody tr[data-slug]").forEach((tr) => tr.addEventListener("click", (e) => { if (!e.target.closest("a, button")) location.hash = "t-" + tr.dataset.slug; }));
     $("export-watch")?.addEventListener("click", exportWatch);
@@ -2667,7 +2739,10 @@
     const prevHash = lastHash;
     lastHash = location.hash.slice(1);
     if ($("npanel") && !$("npanel").hidden) { $("npanel").hidden = true; $("bell").setAttribute("aria-expanded", "false"); }
-    const h = decodeURIComponent(location.hash.replace("#", ""));
+    let h = decodeURIComponent(location.hash.replace("#", ""));
+    // Old addresses that moved: Israeli companies are ordinary companies now, and Today lives in For You.
+    const MOVED = { israel: "emerging", today: "watchlist" };
+    if (MOVED[h]) { h = MOVED[h]; history.replaceState(null, "", "#" + h); lastHash = h; }
     const before = state.page + state.slug;
     const leaving = pageKey();
     if (state.page !== "company") scrollMem[leaving] = window.scrollY;
@@ -2675,7 +2750,10 @@
       if (state.page !== "company") { state.from = state.page; arrivedFromList = true; listHash = prevHash; }
       else if (!replacing) arrivedFromList = false;  // a link from one company to another: Back goes to the list itself
       state.page = "company";
-      state.slug = h.slice(2);
+      const [sl, ct] = h.slice(2).split("/");
+      if (CO_TABS.some(([k]) => k === ct)) state.coTab = ct;
+      else if (!replacing) state.coTab = "overview";  // previous / next keep the tab being read
+      state.slug = sl;
     } else if (h === "emerging" && D.emerging) {
       state.page = "emerging";
       state.slug = null;
@@ -2841,7 +2919,7 @@
   const P_BACK = "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z";
   const pushOn = () => !!(nprefs.push && canNotify() && Notification.permission === "granted");
   const browserOn = () => !!(nprefs.browser && canNotify() && Notification.permission === "granted");
-  function inboxView() {
+  function inboxView(page = false) {
     const items = inbox();
     const tab = state.np.tab;
     const shown = tab === "unread" ? items.filter(isUnread) : tab === "watch" ? items.filter((e) => (e.tickers || []).some(isWatched)) : items;
@@ -2851,7 +2929,7 @@
     const offer = PUSH_URL && pushSupported() && !pushOn() && Notification.permission !== "denied"
       ? `<div class="np-offer"><span>Get these on this device, even when Trintel is closed.</span><button type="button" class="btn primary" id="np-offer-on">Turn on</button></div>` : "";
     return `
-      <div class="np-top"><h2 id="np-h">Notifications</h2>${npIcon("np-settings", "Notification settings", P_GEAR)}${npIcon("np-close", "Close", P_CLOSE)}</div>
+      ${page ? '<div class="np-top"><h2>Recent alerts</h2></div>' : `<div class="np-top"><h2 id="np-h">Notifications</h2>${npIcon("np-settings", "Notification settings", P_GEAR)}${npIcon("np-close", "Close", P_CLOSE)}</div>`}
       <div class="np-tabs" role="group" aria-label="Show">${[["all", "All"], ["unread", unread ? `Unread · ${unread}` : "Unread"], ["watch", "Watchlist"]].map(([k, l]) => `<button type="button" class="np-tab" data-np-tab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</div>
       <div class="np-list">
         ${shown.length ? `${fresh.length ? `<div class="np-grow"><h3 class="np-group">New</h3><button type="button" class="np-link" id="np-readall">Mark all as read</button></div>${fresh.map(nItem).join("")}` : ""}${older.length ? `<h3 class="np-group">Earlier</h3>${older.map(nItem).join("")}` : ""}`
@@ -2860,7 +2938,7 @@
       ${offer}`;
   }
   const sw = (id, on, attrs = "") => `<input type="checkbox" class="np-sw" role="switch" id="${id}" ${on ? "checked" : ""} ${attrs}>`;
-  function settingsView() {
+  function settingsView(page = false) {
     const perm = canNotify() ? Notification.permission : "unsupported";
     const pushRow = !PUSH_URL ? "" : !pushSupported()
       ? `<div class="np-row"><span><b>Push notifications</b><small>${isIOS() && !standalone() ? "On iPhone, install Trintel first (below), open it from the home screen, then turn this on." : "This browser does not support push notifications."}</small></span></div>`
@@ -2869,7 +2947,7 @@
     const installRow = standalone() ? `<div class="np-row"><span><b>App</b><small>Installed on this device.</small></span></div>`
       : `<div class="np-row"><span><b>Install the app</b><small>${installPrompt ? "An icon on your home screen, full screen, the last data offline." : isIOS() ? "In Safari: Share, then Add to Home Screen." : "In Chrome or Edge: the browser menu, then Install app."}</small></span>${installPrompt ? '<button type="button" class="btn" id="np-install">Install</button>' : ""}</div>`;
     return `
-      <div class="np-top">${npIcon("np-back", "Back", P_BACK)}<h2 id="np-h">Notification settings</h2>${npIcon("np-close", "Close", P_CLOSE)}</div>
+      ${page ? '<div class="np-top"><h2>Settings</h2></div>' : `<div class="np-top">${npIcon("np-back", "Back", P_BACK)}<h2 id="np-h">Notification settings</h2>${npIcon("np-close", "Close", P_CLOSE)}</div>`}
       <div class="np-list">
         <h3 class="np-group">Notify me about</h3>
         ${NKINDS.map(([k, l, d]) => `<label class="np-row"><span><b>${l}</b><small>${d}</small></span>${sw("nk-" + k, nprefs.kinds.includes(k), `data-nkind="${k}"`)}</label>`).join("")}
@@ -2895,38 +2973,41 @@
     } catch (err) { /* already gone */ }
     nprefs.push = false; saveN();
   }
-  function renderNotifyPanel() {
-    const np = $("npanel");
+  /** The notification centre: the bell's panel, or the Alerts page in For You (page = true). */
+  function renderNotifyPanel(np = $("npanel"), page = false) {
+    const q = (id) => np.querySelector("#" + id);
+    const again = () => renderNotifyPanel(np, page);
     const keep = np.querySelector(".np-list") ? np.querySelector(".np-list").scrollTop : 0;
-    np.innerHTML = state.np.view === "settings" ? settingsView() : inboxView();
-    np.querySelector(".np-list").scrollTop = keep;
-    $("np-close").addEventListener("click", closeNotify);
-    $("np-settings")?.addEventListener("click", () => { state.np.view = "settings"; renderNotifyPanel(); $("np-back").focus(); });
-    $("np-back")?.addEventListener("click", () => { state.np.view = "inbox"; renderNotifyPanel(); $("np-settings").focus(); });
-    np.querySelectorAll("[data-np-tab]").forEach((b) => b.addEventListener("click", () => { state.np.tab = b.dataset.npTab; renderNotifyPanel(); np.querySelector(".np-list").scrollTop = 0; }));
-    $("np-readall")?.addEventListener("click", () => {
+    np.innerHTML = page ? alertsPage() : state.np.view === "settings" ? settingsView() : inboxView();
+    if (np.querySelector(".np-list")) np.querySelector(".np-list").scrollTop = keep;
+    q("np-close")?.addEventListener("click", closeNotify);
+    q("np-settings")?.addEventListener("click", () => { state.np.view = "settings"; again(); q("np-back").focus(); });
+    q("np-back")?.addEventListener("click", () => { state.np.view = "inbox"; again(); q("np-settings").focus(); });
+    np.querySelectorAll("[data-np-tab]").forEach((b) => b.addEventListener("click", () => { state.np.tab = b.dataset.npTab; again(); np.querySelector(".np-list").scrollTop = 0; }));
+    q("np-readall")?.addEventListener("click", () => {
       const top = inbox()[0];
       const now = new Date().toISOString();
       nread.base = top && top.accepted > now ? top.accepted : now;
       nread.ids = [];
-      saveRead(); updateBell(); renderNotifyPanel();
+      saveRead(); updateBell(); again();
     });
     np.querySelectorAll("[data-acc]").forEach((a) => a.addEventListener("click", () => {
       markRead(a.dataset.acc);
-      if (a.classList.contains("ni-main") && a.getAttribute("href").startsWith("#")) closeNotify(false);
-      else renderNotifyPanel();
+      if (page) { if (!a.getAttribute("href").startsWith("#")) again(); }
+      else if (a.classList.contains("ni-main") && a.getAttribute("href").startsWith("#")) closeNotify(false);
+      else again();
     }));
-    $("np-offer-on")?.addEventListener("click", async (e) => { e.target.disabled = true; await pushTurnOn(); renderNotifyPanel(); });
+    q("np-offer-on")?.addEventListener("click", async (e) => { e.target.disabled = true; await pushTurnOn(); again(); });
     np.querySelectorAll("[data-nkind]").forEach((c) => c.addEventListener("change", () => {
       nprefs.kinds = NKINDS.map(([k]) => k).filter((k) => np.querySelector(`[data-nkind="${k}"]`).checked);
       saveN(); pushPrefsChanged(); updateBell();
     }));
-    $("np-push")?.addEventListener("change", async (e) => {
+    q("np-push")?.addEventListener("change", async (e) => {
       e.target.disabled = true;
       if (e.target.checked) await pushTurnOn(); else await pushTurnOff();
-      renderNotifyPanel();
+      again();
     });
-    $("np-push-test")?.addEventListener("click", async (e) => {
+    q("np-push-test")?.addEventListener("click", async (e) => {
       e.preventDefault();
       try {
         const sub = await pushSubscription(false);
@@ -2934,25 +3015,31 @@
         toast(r.ok ? "Test sent. It should arrive in a few seconds." : "The push server did not accept the test.");
       } catch (err) { toast("Could not reach the push server."); }
     });
-    $("np-browser")?.addEventListener("change", async (e) => {
-      if (!e.target.checked) { nprefs.browser = false; saveN(); renderNotifyPanel(); return; }
+    q("np-browser")?.addEventListener("change", async (e) => {
+      if (!e.target.checked) { nprefs.browser = false; saveN(); again(); return; }
       const res = await Notification.requestPermission();
       nprefs.browser = res === "granted";
-      saveN(); renderNotifyPanel();
+      saveN(); again();
       if (nprefs.browser) toast("Browser notifications are on.");
     });
-    $("np-test")?.addEventListener("click", (e) => {
+    q("np-test")?.addEventListener("click", (e) => {
       e.preventDefault();
       try { new Notification("Trintel notifications are on", { body: "You will hear about new SEC filings while this site is open." }); }
       catch (err) { toast("This browser shows notifications only from installed apps."); }
     });
-    $("np-install")?.addEventListener("click", async () => {
+    q("np-install")?.addEventListener("click", async () => {
       installPrompt.prompt();
       const { outcome } = await installPrompt.userChoice;
       installPrompt = null;
       if (outcome === "accepted") toast("Trintel is installed.");
-      renderNotifyPanel();
+      again();
     });
+  }
+  function alertsPage() {
+    return `<div class="main fy-main">
+      <div class="hero"><h1>Alerts</h1><p class="hero-sub">New SEC filings for the companies you follow, and what we tell you about.</p></div>
+      <div class="al-grid"><section class="np-card" aria-label="Recent alerts">${inboxView(true)}</section><section class="np-card" aria-label="Settings">${settingsView(true)}</section></div>
+    </div>`;
   }
   function placeNotify() {
     // Just under the bell (on a second header row on phones), down to the bottom of the screen.
@@ -3012,14 +3099,20 @@
   }
 
   // ---------- pages added by pro.js (window.TRINTEL) ----------
-  const EXTRA = {}, EXTRA_CO = [], ON_BOOT = [];
+  const EXTRA = {}, EXTRA_CO = [], ON_BOOT = [], WATCH_EXTRA = [];
+  // "Since your last visit": the time this browser last left the site, read once per visit.
+  const PREV_VISIT = (() => { try { return +localStorage.getItem("mrfink.seen") || 0; } catch (e) { return 0; } })();
+  const markSeen = () => { try { localStorage.setItem("mrfink.seen", String(Date.now())); } catch (e) { /* storage unavailable */ } };
+  addEventListener("pagehide", markSeen);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") markSeen(); });
+  EXTRA.alerts = { match: (h) => h === "alerts", render: (app) => { if ($("npanel")) { $("npanel").hidden = true; $("npanel").innerHTML = ""; } renderNotifyPanel(app, true); } };
   let pendingAsk = null;  // a question typed in the search box, for the Ask page to send
   window.TRINTEL = {
     get D() { return D; }, get Q() { return Q; }, get watch() { return watch; }, state,
     $, esc, usd, usdS, num, pct, pp, signed, pill, dateL, ago, qlabel, niceName, tkChip, live, pxOf, dayChg, mColor, dot, liveV, benchMove,
     styleOf, styleTag, MGR_NAME, MGRS, VIEWS, aumOf, holder, anySec, isWatched, toggleWatch, toast, render, exportBtn, slugOf,
     secByTicker: (t) => Object.values(D.securities).find((s) => s.ticker === t) || emergingAll().find((r) => r.ticker === t),
-    get pushUrl() { return PUSH_URL; }, page(name, def) { EXTRA[name] = def; }, feedTitle, takeAsk() { const x = pendingAsk; pendingAsk = null; return x; }, company(fn) { EXTRA_CO.push(fn); }, onBoot(fn) { if (D) fn(); else ON_BOOT.push(fn); },
+    get pushUrl() { return PUSH_URL; }, page(name, def) { EXTRA[name] = def; }, feedTitle, takeAsk() { const x = pendingAsk; pendingAsk = null; return x; }, company(fn, tab = "ownership") { EXTRA_CO.push({ fn, tab }); }, insHead, wireInfo, tm, watchBlock(fn) { WATCH_EXTRA.push(fn); }, get prevVisit() { return PREV_VISIT; }, onBoot(fn) { if (D) fn(); else ON_BOOT.push(fn); },
     rerender(pages) { if (!pages || pages.includes(state.page)) render(); },
   };
   function boot(data) {
@@ -3031,7 +3124,35 @@
     setupNotify();
     window.addEventListener("hashchange", route);
     if (HOSTED && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { /* offline mode unavailable */ });
+    // Dictionary terms: a tap (or Enter) opens a short definition next to the word.
+    const termPop = (el) => {
+      const old = $("term-pop");
+      if (old) { old.remove(); if (old.dataset.for === (el && el.dataset.term)) return; }
+      if (!el) return;
+      const DICT = window.MRFINK_DICT;
+      const x = DICT && DICT.TERMS.find((r) => r[1] === el.dataset.term);
+      if (!x) return;
+      const he = DICT.he;
+      const pop = document.createElement("div");
+      pop.id = "term-pop"; pop.className = "term-pop"; pop.dataset.for = el.dataset.term;
+      pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", he ? x[3] : x[1]); pop.setAttribute("translate", "no"); pop.lang = he ? "he" : "en";
+      pop.innerHTML = `<b>${esc(he ? x[3] : x[1])}</b><p>${esc(he ? x[4] : x[2])}</p><a href="#dictionary/${encodeURIComponent(he ? x[3] : x[1])}">${he ? "למילון המלא" : "Open the dictionary"}</a>`;
+      document.body.appendChild(pop);
+      const r = el.getBoundingClientRect(), w = pop.offsetWidth;
+      const left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      const below = r.bottom + 8 + pop.offsetHeight < innerHeight;
+      pop.style.left = left + "px";
+      pop.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - 8 - pop.offsetHeight)) + scrollY + "px";
+    };
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") termPop(null);
+      else if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".term")) { e.preventDefault(); termPop(e.target); }
+    });
+    addEventListener("hashchange", () => termPop(null));
     document.addEventListener("click", (e) => {
+      const term = e.target.closest(".term");
+      if (term) { e.preventDefault(); e.stopPropagation(); termPop(term); return; }
+      if ($("term-pop") && !e.target.closest("#term-pop")) termPop(null);
       const sc = e.target.closest("[data-scroll]");
       if (sc) { const h = $(sc.dataset.scroll); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       if (e.target.closest("[data-feed-link]")) {
@@ -3056,11 +3177,18 @@
       } else {
         e.preventDefault();
         const t = a.dataset.follow || a.dataset.unwatch;
+        const panel = $("alert-panel"), s0 = bySlug(state.slug);
+        // The star on a company page: the first tap follows, later taps open and close its alert settings.
+        if (a.matches(".star") && isWatched(t)) {
+          panel.hidden = !panel.hidden;
+          a.setAttribute("aria-expanded", String(!panel.hidden));
+          return;
+        }
         toggleWatch(t);
-        if (a.matches("[data-follow]")) {
-          document.querySelectorAll(".co-acts [data-follow]").forEach((b) => { b.setAttribute("aria-pressed", isWatched(t)); b.textContent = isWatched(t) ? "★ Following" : "☆ Follow"; });
-          const panel = $("alert-panel"), s0 = bySlug(state.slug);
-          if (panel && s0) panel.innerHTML = alertPanel(s0);
+        if (a.matches("[data-follow]") || (a.matches("[data-unwatch]") && panel && panel.contains(a))) {
+          const on = isWatched(t);
+          document.querySelectorAll(".co-acts [data-follow]").forEach((b) => { b.setAttribute("aria-pressed", on); b.textContent = on ? "★" : "☆"; b.setAttribute("aria-label", on ? "Following" : "Follow"); b.title = on ? "Following: alerts" : "Follow"; b.setAttribute("aria-expanded", String(on)); });
+          if (panel && s0) { panel.innerHTML = alertPanel(s0); panel.hidden = !on; }
         } else render();
       }
     });

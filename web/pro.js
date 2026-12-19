@@ -83,7 +83,7 @@
     return Object.values(merged);
   }
   function portfolioPage(app) {
-    const idx = data("owners", ["portfolio", "today", "israel"]);
+    const idx = data("owners", ["portfolio"]);
     const ready = idx !== undefined;
     const rows = pf.map((x) => {
       const o = ownerOf(x.t, idx);
@@ -140,18 +140,13 @@
   }
   T.page("portfolio", { match: (h) => h === "portfolio", render: portfolioPage });
 
-  // ---------- 1. Today: what changed for the companies I follow or own ----------
-  function todayPage(app) {
+  // ---------- 1. Since your last visit: what changed for the companies I follow or own (on the Watchlist) ----------
+  function todayBlock() {
     const mine = [...new Set([...T.watch, ...pf.map((x) => x.t)])];
-    const idx = data("owners", ["today", "portfolio", "israel"]);
-    const dl = data("daily", ["today", "daily", "company"]);
-    const g = data("gurus", ["today", "gurus", "company"]);
-    const news = data("news", ["today"]);
-    if (!mine.length) {
-      app.innerHTML = `<div class="main"><div class="hero"><h1>Today</h1><p class="hero-sub">What changed today for the companies you follow or own, in one place, with what it means.</p></div>
-        <p class="empty-state">Follow companies (☆ Follow on any company page) or add your holdings in <a href="#portfolio">Portfolio</a>, and this page fills with what changed for them.</p></div>`;
-      return;
-    }
+    if (!mine.length) return null;
+    const dl = data("daily", ["watch", "daily", "company"]);
+    const g = data("gurus", ["watch", "gurus", "company"]);
+    const news = data("news", ["watch"]);
     const set = new Set(mine);
     const ev = [];
     const now = Date.now();
@@ -179,26 +174,29 @@
     // headlines
     if (news && news.companies) mine.forEach((t) => ((news.companies[t] || {}).items || []).slice(0, 2).forEach((n) => ev.push({ at: new Date(n.t * 1000).toISOString(), t, kind: "News", badge: "News", title: n.h, sub: `${t} · ${n.s}`, url: n.u })));
     ev.sort((a, b) => (a.at < b.at ? 1 : -1));
-    const glance = mine.map((t) => {
-      const o = ownerOf(t, idx);
-      const d = T.dayChg(t);
-      return { t, o, d, lines: interpret(o) };
-    });
-    const movers = glance.filter((x) => x.d != null && Math.abs(x.d) >= 0.03);
-    app.innerHTML = `<div class="main">
-      <div class="hero"><h1>Today</h1><p class="hero-sub">What changed for the ${mine.length} companies you follow or own, newest first, with what it means.</p></div>
-      ${movers.length ? `<div class="today-movers">${movers.map((x) => `<a href="#t-${slugOf(x.t)}"><b>${esc(x.t)}</b>${T.pill(x.d, { sm: true })}</a>`).join("")}<span class="muted">moving 3% or more today</span></div>` : ""}
-      <section class="section" aria-labelledby="td-f"><div class="section-head"><h2 id="td-f">What happened</h2><span class="note">SEC filings, insiders, daily fund trades, activists, famous investors, news</span></div>
-        ${ev.length ? `<div class="list wrap today-list">${ev.slice(0, 60).map((e) => `<a href="${esc(e.url)}"${e.url.startsWith("#") ? "" : ' target="_blank" rel="noopener"'}><span class="badge ${e.tone === "up" ? "tone-up" : e.tone === "down" ? "tone-down" : "frep"}">${esc(e.badge)}</span><span class="nm"><b>${esc(e.title)}</b><small>${esc(e.kind)} · ${esc(e.sub || "")}</small></span><span class="rt muted">${ago(e.at)}</span></a>`).join("")}</div>`
+    const prev = T.prevVisit;
+    const fresh = prev ? ev.filter((e) => Date.parse(e.at) > prev) : ev.filter((e) => now - Date.parse(e.at) < 864e5);
+    const kinds = {};
+    fresh.forEach((e) => { kinds[e.kind] = (kinds[e.kind] || 0) + 1; });
+    const movers = mine.map((t) => [t, T.dayChg(t)]).filter(([, d]) => d != null && Math.abs(d) >= 0.03);
+    const SHOW = 8;
+    const KIND_L = { "SEC filing": ["SEC filing", "SEC filings"], Insider: ["insider trade", "insider trades"], "Daily trades": ["daily fund trade", "daily fund trades"], Activist: ["activist stake", "activist stakes"], "Famous investor": ["famous-investor move", "famous-investor moves"], News: ["headline", "headlines"] };
+    const parts = Object.entries(kinds).map(([k, n]) => `<span class="sv-n"><b>${n}</b> ${(KIND_L[k] || [k, k])[n === 1 ? 0 : 1]}</span>`);
+    const strip = `<section class="since-visit" aria-labelledby="sv-h">
+        <h2 id="sv-h">${prev ? "Since your last visit" : "Today"}</h2>${prev ? `<span class="muted sv-when">${ago(new Date(prev).toISOString())}</span>` : ""}
+        <div class="sv-row">${parts.length ? parts.join("") : '<span class="muted">Nothing new for your companies.</span>'}${movers.map(([t, d]) => `<a class="sv-mv" href="#t-${slugOf(t)}"><b>${esc(t)}</b>${T.pill(d, { sm: true })}</a>`).join("")}</div>
+      </section>`;
+    const feed = `<section class="section fy-feed${feedAll ? " all" : ""}" aria-labelledby="td-f"><div class="section-head"><h2 id="td-f">What happened</h2><span class="note">SEC filings, insiders, daily fund trades, activists, famous investors, news</span></div>
+        ${ev.length ? `<div class="list wrap today-list">${ev.slice(0, 60).map((e, i) => `<a href="${esc(e.url)}"${e.url.startsWith("#") ? "" : ' target="_blank" rel="noopener"'}${i >= SHOW ? ' class="xtra"' : ""}><span class="badge ${e.tone === "up" ? "tone-up" : e.tone === "down" ? "tone-down" : "frep"}">${esc(e.badge)}</span><span class="nm"><b>${esc(e.title)}</b><small>${esc(e.kind)} · ${esc(e.sub || "")}</small></span><span class="rt muted">${ago(e.at)}</span></a>`).join("")}</div>
+          ${ev.length > SHOW ? `<button class="linkbtn show-all" data-feed-all>${feedAll ? "Show fewer" : `Show all ${Math.min(ev.length, 60)}`}</button>` : ""}`
           : '<p class="foot">Nothing new for your companies yet.</p>'}
-      </section>
-      <section class="section" aria-labelledby="td-g"><div class="section-head"><h2 id="td-g">Your companies at a glance</h2><span class="note">Last quarter, from the Big Three’s 13F filings</span></div>
-        <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th scope="col">Price</th><th scope="col">Today</th><th scope="col">Big Three stake</th><th class="l" scope="col">What it means</th></tr></thead>
-        <tbody>${glance.map((x) => `<tr><td class="l">${coLink(x.t, x.o && x.o.n)}</td><td>${T.live("px", x.t)}</td><td>${T.live("pill", x.t)}</td><td>${x.o && x.o.s != null ? pct(x.o.s, 1, false) : '<span class="na">n/a</span>'}</td><td class="l pf-why">${x.lines.map((l) => `<span>${esc(l)}</span>`).join("") || '<span class="muted">—</span>'}</td></tr>`).join("")}</tbody></table></div>
-      </section>
-    </div>`;
+      </section>`;
+    return { strip, feed };
   }
-  T.page("today", { match: (h) => h === "today", render: todayPage });
+  let feedAll = false;
+  T.watchBlock(todayBlock);
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-feed-all]"); if (!b) return; feedAll = !feedAll; T.rerender(["watch"]); });
+
 
   // ---------- 9. Signals, with every signal's score since the day it was issued (pipeline/signals.py) ----------
   const SIG = {
@@ -226,21 +224,31 @@
     const led = new Map(d.ledger.map((x) => [x.key, x]));
     const ret = (x) => (x && x.r != null ? `${signed(x.r)} <small class="muted">vs ${signed(x.rs).replace(/<[^>]+>/g, "")} S&amp;P</small>` : "—");
     const bs = bt && bt.summary;
-    app.innerHTML = `<div class="main">
-      <div class="hero"><h1>Signals, with their track record</h1>
-        <p class="hero-sub">Five signals from the filings. Each one is recorded on the day it first appears, at that day’s price, and scored against the S&amp;P 500 from then on. Nothing is back-filled or removed.</p></div>
-      <section class="section" aria-labelledby="sg-r"><div class="section-head"><h2 id="sg-r">Track record so far</h2><span class="note">Return since each signal was issued, against SPY over the same days</span></div>
+    const young = Object.values(d.summary).every((x) => !x.aged);
+    const info = `<p>Each signal is recorded on the day it first appears, at that day’s price, and scored against the S&amp;P 500 from then on. Nothing is back-filled or removed.</p>
+        <h3>Track record so far</h3>
         <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Signal</th><th scope="col">Tracked since</th><th scope="col">Signals</th><th scope="col">Average return</th><th scope="col">Versus the S&amp;P 500</th><th scope="col">Beat the S&amp;P 500</th></tr></thead>
         <tbody>${Object.keys(SIG).map((k) => { const x = d.summary[k] || {}; return `<tr><td class="l"><b>${SIG[k][0]}</b></td><td>${x.since ? dateL(x.since) : "—"}</td><td>${x.n || 0}</td><td>${x.avg == null ? "—" : signed(x.avg)}</td><td>${x.avgVsSpy == null ? "—" : signed(x.avgVsSpy)}</td><td>${x.beat == null || !x.aged ? "—" : pct(x.beat, 0, false)}</td></tr>`; }).join("")}</tbody></table></div>
-        <p class="foot">${Object.values(d.summary).every((x) => !x.aged) ? "The record is young: no signal is 30 days old yet, so these numbers say little for now. " : ""}Prices from Yahoo Finance, before dividends and costs. Past results do not predict future ones; not investment advice.</p>
-        ${bs ? `<div class="bt-note"><b>The Emerging screen, tested back to 2018:</b> bought each quarter once the 13F data was public and held 12 months, it returned ${pct(bs.avg12, 1)} a year on average, against ${pct(bs.avgIwm12, 1)} for the Russell 2000 (IWM), and beat it in ${pct(bs.beatIwm12, 0, false)} of ${bs.cohorts12} quarters. <a href="#emerging">The full backtest, on the Emerging page</a></div>` : ""}
-      </section>
-      ${Object.keys(SIG).map((k) => `<section class="section" aria-labelledby="sg-${k}"><div class="section-head"><div><h2 id="sg-${k}">${SIG[k][0]}</h2><p class="note">${SIG[k][1]}</p></div></div>
-        ${(d.current[k] || []).length ? `<div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th class="l" scope="col">Why</th><th scope="col">Since</th><th scope="col">Return since</th></tr></thead>
-        <tbody>${d.current[k].map((x) => { const l = led.get(x.key); return `<tr><td class="l">${coLink(x.t, x.n)}</td><td class="l wrapc">${esc(sigWhy(k, x, g))}</td><td>${l ? dateL(l.date) : "—"}</td><td>${ret(l)}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="foot">None right now.</p>'}
-      </section>`).join("")}
+        <p class="foot">${young ? "The record is young: no signal is 30 days old yet, so these numbers say little for now. " : ""}Prices from Yahoo Finance, before dividends and costs. Past results do not predict future ones; not investment advice.</p>
+        ${bs ? `<div class="bt-note"><b>The Emerging screen, tested back to 2018:</b> bought each quarter once the 13F data was public and held 12 months, it returned ${pct(bs.avg12, 1)} a year on average, against ${pct(bs.avgIwm12, 1)} for the Russell 2000 (IWM), and beat it in ${pct(bs.beatIwm12, 0, false)} of ${bs.cohorts12} quarters. <a href="#emerging">The full backtest, on the Emerging page</a></div>` : ""}`;
+    const SHOW = 5;
+    app.innerHTML = `<div class="main ins-main">
+      ${T.insHead("Signals", "Five signals from the filings, each scored against the S&P 500 from the day it appeared.", info, "sig-info")}
+      ${Object.keys(SIG).map((k) => { const rows = d.current[k] || []; return `<section class="section sig-sec${sigAll.has(k) ? " all" : ""}" aria-labelledby="sg-${k}"><div class="section-head"><div><h2 id="sg-${k}">${SIG[k][0]}</h2><p class="note">${SIG[k][1]}</p></div></div>
+        ${rows.length ? `<div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th class="l" scope="col">Why</th><th scope="col">Since</th><th scope="col">Return since</th></tr></thead>
+        <tbody>${rows.map((x, i) => { const l = led.get(x.key); return `<tr${i >= SHOW ? ' class="xtra"' : ""}><td class="l">${coLink(x.t, x.n)}</td><td class="l wrapc">${esc(sigWhy(k, x, g))}</td><td>${l ? dateL(l.date) : "—"}</td><td>${ret(l)}</td></tr>`; }).join("")}</tbody></table></div>
+        ${rows.length > SHOW ? `<button class="linkbtn show-all" data-sig-all="${k}">${sigAll.has(k) ? "Show fewer" : `Show all ${rows.length}`}</button>` : ""}` : '<p class="foot">None right now.</p>'}
+      </section>`; }).join("")}
     </div>`;
+    T.wireInfo();
+    app.querySelectorAll("[data-sig-all]").forEach((b) => b.addEventListener("click", () => {
+      const k = b.dataset.sigAll, sec = b.closest(".sig-sec");
+      if (sigAll.has(k)) sigAll.delete(k); else sigAll.add(k);
+      sec.classList.toggle("all", sigAll.has(k));
+      b.textContent = sigAll.has(k) ? "Show fewer" : `Show all ${sec.querySelectorAll("tbody tr").length}`;
+    }));
   }
+  const sigAll = new Set();
   T.page("signals", { match: (h) => h === "signals", render: signalsPage });
 
   // ---------- 5. Famous investors and activists (pipeline/gurus.py) ----------
@@ -288,21 +296,21 @@
       return;
     }
     const D13 = Object.fromEntries(g.managers.map((x) => [x.id, x.name]));
-    app.innerHTML = `<div class="main">
-      <div class="hero">
-        <h1>Famous investors and activists</h1>
-        <p class="hero-sub">${g.managers.length} well-known managers whose moves are decisions, not index flows: what they hold, what they bought and sold last quarter, and the stakes activists take to push for change.</p>
-      </div>
+    const info = `<p>These managers pick stocks, so their moves are decisions, not index flows. A 13F lists a manager’s U.S.-listed holdings at the end of each quarter and is filed up to 45 days later, so what you see can be weeks old. A 13D is filed within days of crossing 5% of a company with intent to influence it.</p>
+        <p class="foot">From each manager’s latest Form 13F on SEC EDGAR, compared with the quarter before. Activist 13D filings from the managers’ own SEC filing history, last 12 months. Not investment advice.</p>`;
+    app.innerHTML = `<div class="main ins-main">
+      ${T.insHead("Famous investors", `${g.managers.length} well-known managers and activists: what they hold, and what they bought and sold last quarter.`, info, "gu-info")}
+      <section class="section" aria-labelledby="gu-m"><div class="section-head"><h2 id="gu-m">The managers</h2></div>
+        <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Manager</th><th class="l" scope="col">Style</th><th scope="col">13F book today</th><th scope="col">Quarter</th><th class="l" scope="col">Largest holding</th><th class="l" scope="col">Biggest buy</th></tr></thead>
+        <tbody>${g.managers.map((x) => `<tr data-href="#gurus/${x.id}"><td class="l"><a href="#gurus/${x.id}"><b>${esc(x.name)}</b></a><br><small class="muted">${esc(x.person)}</small></td><td class="l">${esc(x.style)}</td><td>${usd(guruNow(x) || x.total)}</td><td>${T.qlabel(x.period)}</td><td class="l">${x.top[0] ? `${esc(x.top[0].t || T.niceName(x.top[0].n))} <span class="muted">${pct(x.top[0].w, 0, false)}</span>` : "—"}</td><td class="l">${x.buys[0] ? `${esc(x.buys[0].t || T.niceName(x.buys[0].n))} <span class="muted">${usdS(x.buys[0].f)}</span>` : "—"}</td></tr>`).join("")}</tbody></table></div>
+        </section>
       <section class="section" aria-labelledby="gu-c"><div class="section-head"><div><h2 id="gu-c">What several of them bought</h2><p class="note">Companies at least two of these managers added to in their latest 13F</p></div></div>
         <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Company</th><th scope="col">Managers buying</th><th scope="col">Bought together</th><th class="l" scope="col">Who</th></tr></thead>
         <tbody>${g.consensus.map((c) => `<tr><td class="l">${coLink(c.t, c.n)}</td><td>${c.by.length}</td><td>${usdS(c.f)}</td><td class="l wrapc">${c.by.map((id) => `<a href="#gurus/${id}">${esc(D13[id])}</a>`).join(", ")}</td></tr>`).join("")}</tbody></table></div></section>
       <section class="section" aria-labelledby="gu-d"><div class="section-head"><div><h2 id="gu-d">Activist stakes (Schedule 13D)</h2><p class="note">A 13D is filed within days of crossing 5% of a company with intent to influence it; an amendment means the stake or the plan changed</p></div></div>
         <div class="list wrap">${g.d13.slice(0, 20).map((d) => `<a href="${esc(d.url)}" target="_blank" rel="noopener"><span class="badge frep">${d.amend ? "13D/A" : "13D"}</span><span class="nm"><b>${esc(D13[d.g])} · ${esc(T.niceName(d.name))}${d.t ? ` (${esc(d.t)})` : ""}</b><small>${d.amend ? "Amended its stake" : "New 5%+ stake"} · ${dateL(d.filed)}</small></span><span class="rt muted">${ago(d.filed + "T12:00:00Z")}</span></a>`).join("")}</div></section>
-      <section class="section" aria-labelledby="gu-m"><div class="section-head"><h2 id="gu-m">The managers</h2></div>
-        <div class="table-scroll"><table class="tbl pro-tbl"><thead><tr><th class="l" scope="col">Manager</th><th class="l" scope="col">Style</th><th scope="col">13F book today</th><th scope="col">Quarter</th><th class="l" scope="col">Largest holding</th><th class="l" scope="col">Biggest buy</th></tr></thead>
-        <tbody>${g.managers.map((x) => `<tr data-href="#gurus/${x.id}"><td class="l"><a href="#gurus/${x.id}"><b>${esc(x.name)}</b></a><br><small class="muted">${esc(x.person)}</small></td><td class="l">${esc(x.style)}</td><td>${usd(guruNow(x) || x.total)}</td><td>${T.qlabel(x.period)}</td><td class="l">${x.top[0] ? `${esc(x.top[0].t || T.niceName(x.top[0].n))} <span class="muted">${pct(x.top[0].w, 0, false)}</span>` : "—"}</td><td class="l">${x.buys[0] ? `${esc(x.buys[0].t || T.niceName(x.buys[0].n))} <span class="muted">${usdS(x.buys[0].f)}</span>` : "—"}</td></tr>`).join("")}</tbody></table></div>
-        <p class="foot">From each manager’s latest Form 13F on SEC EDGAR, compared with the quarter before. Activist 13D filings from the managers’ own SEC filing history, last 12 months. Not investment advice.</p></section>
     </div>`;
+    T.wireInfo();
     app.querySelectorAll("tr[data-href]").forEach((tr) => tr.addEventListener("click", (e) => { if (!e.target.closest("a")) location.hash = tr.dataset.href.slice(1); }));
   }
   T.page("gurus", { match: (h) => h === "gurus" || h.startsWith("gurus/"), onRoute: (h) => { guruOpen = h.startsWith("gurus/") ? h.slice(6) : null; }, render: gurusPage });
@@ -320,46 +328,6 @@
     </section>`;
   });
 
-  // ---------- 8. Israeli companies listed in the US, in dollars or shekels (pipeline/israel.py) ----------
-  let ilsOn = (() => { try { return localStorage.getItem("mrfink.ils") === "1"; } catch (e) { return false; } })();
-  function israelPage(app) {
-    const d = data("israel", ["israel"]);
-    if (d === undefined) { app.innerHTML = `<div class="main">${loading("Israeli companies")}</div>`; return; }
-    if (!d) { app.innerHTML = `<div class="main"><p class="empty-state">The Israeli companies could not be loaded.</p></div>`; return; }
-    const fx = d.usdils;
-    const money = (v) => (v == null ? "—" : ilsOn && fx ? "₪" + T.num(v * fx) : usd(v));
-    const price = (r) => { const p = T.pxOf(r.t) || r.price; return p == null ? "—" : ilsOn && fx ? "₪" + (p * fx).toFixed(2) : "$" + p.toFixed(2); };
-    const day = (r) => { const p = T.pxOf(r.t) || r.price; return p && r.prev ? T.pill(p / r.prev - 1, { sm: true }) : "—"; };
-    const G = (data("gurus", ["israel"]) || { managers: [] }).managers;
-    // Big Three holdings are from the latest 13F: carried to today's price where there is one.
-    const ownSh = (r) => Object.values(r.own.m || {}).reduce((a, x) => a + ((x && x[0]) || 0), 0);
-    const ownV = (r) => {
-      const qe = ownSh(r) ? r.own.v / ownSh(r) : null;
-      const live = T.liveV(r.t, r.own.v, qe);
-      if (live) return live;
-      const k = qe && r.price ? r.price / qe : null;  // the file's own price when the page has no quote
-      return k && k > 1 / 3 && k < 3 ? r.own.v * k : r.own.v;
-    };
-    const held = d.rows.filter((r) => r.own).reduce((a, r) => a + ownV(r), 0);
-    const rows = d.rows.slice().sort((a, b) => ((b.own && b.own.v) || 0) - ((a.own && a.own.v) || 0));
-    app.innerHTML = `<div class="main">
-      <div class="hero">
-        <h1>Israeli companies on Wall Street</h1>
-        <p class="hero-sub">${d.rows.length} Israeli companies listed in the U.S.: how much of each the Big Three hold, what they did last quarter, and which famous investors are in.</p>
-        ${held ? `<div class="figure"><span class="figure-value">${money(held)}</span><span class="muted">held by the Big Three in these companies</span></div>` : ""}
-        <div class="toggles" role="group" aria-label="Currency"><button type="button" class="chip" data-cur="usd" aria-pressed="${!ilsOn}">$ Dollars</button><button type="button" class="chip" data-cur="ils" aria-pressed="${ilsOn}">₪ Shekels</button>${fx ? `<span class="muted fx">$1 = ₪${fx.toFixed(3)}</span>` : ""}</div>
-      </div>
-      <div class="table-scroll"><table class="tbl pro-tbl">
-        <thead><tr><th class="l" scope="col">Company</th><th class="l" scope="col">Field</th><th scope="col">Price</th><th scope="col">Today</th><th scope="col">Big Three hold</th><th scope="col">Stake</th><th class="l" scope="col">Last quarter</th><th class="l" scope="col">Famous investors</th></tr></thead>
-        <tbody>${rows.map((r) => `<tr><td class="l">${coLink(r.t, r.n)}</td><td class="l">${esc(r.f)}</td><td>${!ilsOn && T.pxOf(r.t) ? T.live("px", r.t) : price(r)}</td><td>${!ilsOn && T.pxOf(r.t) && T.Q[r.t].prevClose ? T.live("pill", r.t) : day(r)}</td><td>${!r.own ? '<span class="na">—</span>' : ilsOn || !T.pxOf(r.t) || !ownSh(r) ? money(ownV(r)) : T.live("val", r.t, ownSh(r))}</td><td>${r.own && r.own.s != null ? pct(r.own.s, 1, false) : '<span class="na">n/a</span>'}</td>
-          <td class="l pf-why">${r.own ? interpret(r.own).map((x) => `<span>${esc(x)}</span>`).join("") || (r.own.q != null ? T.pill(r.own.q, { sm: true }) : "—") : d.ownersPending ? '<span class="muted">Ownership data is being added</span>' : '<span class="muted">Below $50M held</span>'}</td>
-          <td class="l wrapc">${r.famous.map((id) => { const m = G.find((x) => x.id === id); return m ? `<a href="#gurus/${id}">${esc(m.name)}</a>` : ""; }).join(", ") || "—"}</td></tr>`).join("")}</tbody>
-      </table></div>
-      <p class="foot">Israeli-founded or Israel-headquartered companies with a U.S. listing. Holdings from the Big Three’s 13F filings for ${T.qlabel(T.D.meta.latest)}; stake where the company reports its share count to the SEC (many Israeli companies file a 20-F and do not). Prices from Yahoo Finance; shekel amounts at the latest dollar-shekel rate. Not investment advice.</p>
-    </div>`;
-    app.querySelectorAll("[data-cur]").forEach((b) => b.addEventListener("click", () => { ilsOn = b.dataset.cur === "ils"; try { localStorage.setItem("mrfink.ils", ilsOn ? "1" : "0"); } catch (e) { /* storage unavailable */ } T.render(); }));
-  }
-  T.page("israel", { match: (h) => h === "israel", render: israelPage });
 
   // ---------- 7. The weekly digest (pipeline/digest.py; sent by the push server on Friday evening) ----------
   let digestWeek = null, tgInfo;
@@ -508,7 +476,7 @@
       <div class="table-scroll flat"><table class="own-table"><thead><tr><th class="l" scope="col">Proposal</th>${ms.map((m) => `<th scope="col">${T.dot(m)}${T.MGR_NAME[m]}</th>`).join("")}</tr></thead>
       <tbody>${items.map((it) => `<tr><td class="l wrapc"><span translate="no" lang="en" dir="ltr">${esc(it.d)}</span>${it.s === "Shareholder" ? ' <small class="muted">(shareholder proposal)</small>' : ""}</td>${ms.map((m) => `<td>${voteTag(it.v[m], it)}${it.k && it.k[m] ? ` <small class="muted">×${it.k[m]}</small>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     </section>`;
-  });
+  }, "activity");
 
   // ---------- data for spreadsheets and other apps ----------
   const CSVS = [
@@ -517,13 +485,13 @@
     ["ownership.csv", "Every Big Three position of $50M or more, by manager"],
     ["famous-investors.csv", "Famous investors: holdings, buys and sells"], ["activist-13d.csv", "Activist 13D filings, last 12 months"],
     ["spdr-daily.csv", "SPDR funds’ daily trades by company"], ["spdr-funds.csv", "SPDR funds: money in and out"],
-    ["signals.csv", "Every signal since it was issued, with its return"], ["israel.csv", "Israeli companies on Wall Street"],
+    ["signals.csv", "Every signal since it was issued, with its return"],
   ];
   const JSONS = [
     ["dashboard.json", "Everything on the main pages: managers, top holdings, company profiles, filings feed"],
     ["owners.json", "Ownership index by ticker"], ["daily.json", "SPDR daily trades"], ["gurus.json", "Famous investors and activists"],
     ["signals.json", "Signals and their ledger"], ["votes.json", "Proxy voting summary"], ["votes/AAPL.json", "One company’s proxy votes (any ticker)"],
-    ["israel.json", "Israeli companies"], ["quotes.json", "Latest prices"], ["status.json", "When the data was last checked"],
+    ["quotes.json", "Latest prices"], ["status.json", "When the data was last checked"],
   ];
   function apiPage(app) {
     const base = location.href.split("#")[0].replace(/index\.html$/, "") + "data/";
