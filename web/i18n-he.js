@@ -25,7 +25,11 @@
     "EDGAR is re-read on a schedule; the page updates itself when a manager or company files.": "האתר בודק את מאגר הדיווחים של ה-SEC כל כמה דקות, והעמוד מתעדכן לבד כשמנהלת השקעות או חברה מדווחות.",
     "A saved copy of the data. The hosted version updates itself from EDGAR.": "עותק שמור של הנתונים. הגרסה שבאתר מתעדכנת לבד מה-SEC.",
     "Watchlist": "רשימת מעקב",
-    "Dictionary": "מילון", "Home": "בית", "Analysis": "ניתוח", "Insights": "תובנות", "For You": "בשבילך", "Portfolio": "התיק", "Brief & charts": "תקציר וגרפים", "Search a stock, or ask a question": "חיפוש מניה, או שאלה", "Search or ask": "חיפוש או שאלה", "Search": "חיפוש", "Ask Trintel:": "שאלו את Trintel:", "In this section": "בחלק הזה",
+    "Dictionary": "מילון", "Home": "בית", "Analysis": "ניתוח", "Insights": "תובנות", "For You": "בשבילך", "Portfolio": "התיק",
+    "Compare": "השוואה", "Form 13F, at today’s prices": "דוח 13F, לפי מחירי היום", "3 things to know": "3 דברים לדעת", "Full brief": "התקציר המלא",
+    "Simple": "פשוט", "Full": "מלא", "Show top 10": "רק 10 הגדולות", "About these numbers": "על המספרים", "Filters": "סינון", "on": "פעיל",
+    "Table detail": "רמת פירוט בטבלה", "Latest": "עדכונים אחרונים", "Top 10 company holdings": "10 האחזקות הגדולות",
+    "Stake is shares held ÷ shares outstanding (all share classes, as-converted). Last quarter is the change in shares valued at the quarter-end price. Full shows every column.": "בעלות = המניות המוחזקות ÷ סך המניות של החברה (כל סוגי המניות). ברבעון האחרון = השינוי במספר המניות, לפי המחיר בסוף הרבעון. \"מלא\" מציג את כל העמודות.", "Brief & charts": "תקציר וגרפים", "Search a stock, or ask a question": "חיפוש מניה, או שאלה", "Search or ask": "חיפוש או שאלה", "Search": "חיפוש", "Ask Trintel:": "שאלו את Trintel:", "In this section": "בחלק הזה",
     "key terms": "מונחי יסוד",
     "Emerging": "צומחות",
     "ETFs": "קרנות סל",
@@ -995,6 +999,9 @@
   P("Top (\\d+) share of portfolio", (m) => `חלק ${m[1]} הגדולות מהתיק`);
   P("Typical stake in a top-(\\d+) company", (m) => `אחוז בעלות טיפוסי בחברה מ-${m[1]} הגדולות`);
   P("Next report \\({Q}\\)", (m, v) => `הדוח הבא (${v(m[1])})`);
+  P("in (\\d+) days?", (m) => (m[1] === "1" ? "מחר" : `בעוד ${m[1]} ימים`));
+  P("in a top‑(\\d+) company", (m) => `בחברה מ-${m[1]} הגדולות`);
+  P("Show all (\\d+)", (m) => `הצגת כל ${m[1]}`);
   P("{D}, in (\\d+) days?", (m, v) => `${v(m[1])}, ${m[2] === "1" ? "מחר" : `בעוד ${m[2]} ימים`}`);
   P("{N} of the portfolio is valued at live prices; the rest moves with the (S&P 500|Russell 2000)\\.", (m, v) => `${v(m[1])} מהתיק לפי מחירים חיים; השאר זז לפי ${m[2]}.`);
   P("Next 13F \\({Q}\\)", (m, v) => `דוח 13F הבא (${v(m[1])})`);
