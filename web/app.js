@@ -1804,7 +1804,7 @@
         <div class="panel hero-panel co-panel">
         <div class="hero">
           <p class="eyebrow">${tkChip(s)}<span>${esc([s.exchange ? EXCH(s.exchange) : "", s.industry || s.sector || ""].filter(Boolean).join(" · "))}</span></p>
-          <div class="co-title"><h1>${esc(niceName(s.name))}</h1><span class="co-acts"><button type="button" class="star follow" data-follow="${esc(s.ticker)}" aria-pressed="${on}" aria-expanded="false" aria-controls="alert-panel" title="${on ? "Following: alerts" : "Follow"}" aria-label="${on ? "Following" : "Follow"}">${on ? "★" : "☆"}</button></span></div>
+          <div class="co-title"><h1>${esc(niceName(s.name))}</h1><span class="co-acts"><button type="button" class="star follow" data-follow="${esc(s.ticker)}" aria-pressed="${on}" title="${on ? "Starred" : "Star"}" aria-label="${on ? "Starred" : "Star"}">${on ? "★" : "☆"}</button></span></div>
           <div class="figure" id="co-figure">${coFigure(s)}</div>
           <p class="figure-note">${live("stamp", s.ticker)} · 13F quarter-end price ${price(s.price)} on ${dateL(D.meta.latest)}</p>
           <div class="alert-panel" id="alert-panel" hidden>${alertPanel(s)}</div>
@@ -2474,7 +2474,7 @@
         ${items.length ? `<div class="table-scroll"><table class="tbl">
           <thead><tr><th class="l fz fz-em" scope="col">Company</th><th scope="col">Price</th><th scope="col">Today</th><th scope="col">Market cap</th><th scope="col" class="sep">Big Three stake</th><th scope="col">Since 13F</th><th scope="col" title="Open-market insider buying minus selling, last 90 days (Form 4)">Insiders 90d</th><th scope="col"><span class="sr">Remove</span></th></tr></thead>
           <tbody>${body}</tbody></table></div>
-          <p class="foot">Since 13F is the price change from the quarter-end price in the latest 13F (${dateL(D.meta.latest)}). Tap ★ on a company page to choose its alerts.</p>
+          <p class="foot">Since 13F is the price change from the quarter-end price in the latest 13F (${dateL(D.meta.latest)}). Tap ★ on a company page to add it here; choose what you hear about in Alerts.</p>
           ${blk.length ? blk.map((b) => b.feed).join("") : watchFilings(items)}`
         : `<p class="empty-state">No companies yet. Open any company and tap ☆ to keep it here with a live price.</p>${blk.map((b) => b.feed).join("")}`}
       </div>`;
@@ -3178,17 +3178,14 @@
         e.preventDefault();
         const t = a.dataset.follow || a.dataset.unwatch;
         const panel = $("alert-panel"), s0 = bySlug(state.slug);
-        // The star on a company page: the first tap follows, later taps open and close its alert settings.
-        if (a.matches(".star") && isWatched(t)) {
-          panel.hidden = !panel.hidden;
-          a.setAttribute("aria-expanded", String(!panel.hidden));
-          return;
-        }
         toggleWatch(t);
-        if (a.matches("[data-follow]") || (a.matches("[data-unwatch]") && panel && panel.contains(a))) {
+        if (a.matches(".star")) {
+          // The star on a company page: tap to star (follow), tap again to unstar.
           const on = isWatched(t);
-          document.querySelectorAll(".co-acts [data-follow]").forEach((b) => { b.setAttribute("aria-pressed", on); b.textContent = on ? "★" : "☆"; b.setAttribute("aria-label", on ? "Following" : "Follow"); b.title = on ? "Following: alerts" : "Follow"; b.setAttribute("aria-expanded", String(on)); });
-          if (panel && s0) { panel.innerHTML = alertPanel(s0); panel.hidden = !on; }
+          document.querySelectorAll(".co-acts .star").forEach((b) => { b.setAttribute("aria-pressed", on); b.textContent = on ? "★" : "☆"; b.setAttribute("aria-label", on ? "Starred" : "Star"); b.title = on ? "Starred" : "Star"; });
+          toast(on ? `${t} is in your watchlist.` : `${t} was removed from your watchlist.`);
+        } else if (a.matches("[data-unwatch]") && panel && panel.contains(a)) {
+          if (s0) { panel.innerHTML = alertPanel(s0); panel.hidden = true; }
         } else render();
       }
     });

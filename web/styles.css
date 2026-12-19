@@ -1185,11 +1185,13 @@ details.filter-box[open] > summary { margin-bottom: 12px; }
 .co-main { grid-column: 1 / -1; }
 .co-title { display: flex; align-items: center; gap: 14px; }
 .co-panel .co-title h1 { display: block; flex: 0 1 auto; margin: 0; min-width: 0; }
-.star {
-  flex: none; width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--line-strong); background: var(--surface);
-  font-size: 22px; line-height: 1; color: var(--ink-2); cursor: pointer; margin-top: 2px;
+.co-title .star {
+  flex: none; width: 36px; height: 44px; padding: 0; border: 0; background: none;
+  font-size: 28px; line-height: 1; color: var(--muted); cursor: pointer; transition: color .15s, transform .15s;
 }
-.star[aria-pressed="true"] { color: #f5a623; border-color: #f5a623; background: #fff8e8; }
+.co-title .star:hover { color: #f5a623; }
+.co-title .star[aria-pressed="true"] { color: #f5a623; }
+.co-title .star:active { transform: scale(.88); }
 .star:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .co-answer { margin: 14px 0 0; font-size: 17px; line-height: 1.5; color: var(--ink); max-width: 62ch; }
 .ap-btns { display: flex; gap: 8px; flex-wrap: wrap; }

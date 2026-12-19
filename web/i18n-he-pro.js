@@ -421,6 +421,9 @@
   P("Small companies trading at \\$(\\d+)–\\$(\\d+) where BlackRock, Vanguard and State Street together own a growing share of the company\\. {N} match · 13F data as of {D}\\.", (m, v) =>
     `חברות קטנות שנסחרות ב-$${m[1]}–$${m[2]}, שבהן בלקרוק, ואנגארד וסטייט סטריט מחזיקות יחד חלק הולך וגדל מהחברה. ${v(m[3])} מתאימות · נתוני 13F נכון ל-${v(m[4])}.`);
   P("{N} well-known managers and activists: what they hold, and what they bought and sold last quarter\\.", (m, v) => `${v(m[1])} מנהלים ואקטיביסטים מוכרים: מה הם מחזיקים, ומה קנו ומכרו ברבעון האחרון.`);
-  P("Since 13F is the price change from the quarter-end price in the latest 13F \\({D}\\)\\. Tap ★ on a company page to choose its alerts\\.", (m, v) =>
-    `״מאז 13F״ הוא שינוי המחיר מהמחיר בסוף הרבעון בדוח ה-13F האחרון (${v(m[1])}). הקישו ★ בעמוד של חברה כדי לבחור את ההתראות שלה.`);
+  P("Since 13F is the price change from the quarter-end price in the latest 13F \\({D}\\)\\. Tap ★ on a company page to add it here; choose what you hear about in Alerts\\.", (m, v) =>
+    `״מאז 13F״ הוא שינוי המחיר מהמחיר בסוף הרבעון בדוח ה-13F האחרון (${v(m[1])}). הקישו ★ בעמוד של חברה כדי להוסיף אותה לכאן; על מה תקבלו התראות בוחרים בלשונית התראות.`);
+  Object.assign(I.dict, { "Star": "סימון בכוכב", "Starred": "מסומנת בכוכב" });
+  P("{T} is in your watchlist\\.", (m) => `${m[1]} נוספה לרשימת המעקב.`);
+  P("{T} was removed from your watchlist\\.", (m) => `${m[1]} הוסרה מרשימת המעקב.`);
 })();
