@@ -140,7 +140,7 @@
   }
   T.page("portfolio", { match: (h) => h === "portfolio", render: portfolioPage });
 
-  // ---------- 1. My day: what changed for the companies I follow or own ----------
+  // ---------- 1. Today: what changed for the companies I follow or own ----------
   function todayPage(app) {
     const mine = [...new Set([...T.watch, ...pf.map((x) => x.t)])];
     const idx = data("owners", ["today", "portfolio", "israel"]);
@@ -148,8 +148,8 @@
     const g = data("gurus", ["today", "gurus", "company"]);
     const news = data("news", ["today"]);
     if (!mine.length) {
-      app.innerHTML = `<div class="main"><div class="hero"><h1>My day</h1><p class="hero-sub">What changed today for the companies you follow or own, in one place, with what it means.</p></div>
-        <p class="empty-state">Follow companies (☆ Follow on any company page) or add your holdings in <a href="#portfolio">My portfolio</a>, and this page fills with what changed for them.</p></div>`;
+      app.innerHTML = `<div class="main"><div class="hero"><h1>Today</h1><p class="hero-sub">What changed today for the companies you follow or own, in one place, with what it means.</p></div>
+        <p class="empty-state">Follow companies (☆ Follow on any company page) or add your holdings in <a href="#portfolio">Portfolio</a>, and this page fills with what changed for them.</p></div>`;
       return;
     }
     const set = new Set(mine);
@@ -186,7 +186,7 @@
     });
     const movers = glance.filter((x) => x.d != null && Math.abs(x.d) >= 0.03);
     app.innerHTML = `<div class="main">
-      <div class="hero"><h1>My day</h1><p class="hero-sub">What changed for the ${mine.length} companies you follow or own, newest first, with what it means.</p></div>
+      <div class="hero"><h1>Today</h1><p class="hero-sub">What changed for the ${mine.length} companies you follow or own, newest first, with what it means.</p></div>
       ${movers.length ? `<div class="today-movers">${movers.map((x) => `<a href="#t-${slugOf(x.t)}"><b>${esc(x.t)}</b>${T.pill(x.d, { sm: true })}</a>`).join("")}<span class="muted">moving 3% or more today</span></div>` : ""}
       <section class="section" aria-labelledby="td-f"><div class="section-head"><h2 id="td-f">What happened</h2><span class="note">SEC filings, insiders, daily fund trades, activists, famous investors, news</span></div>
         ${ev.length ? `<div class="list wrap today-list">${ev.slice(0, 60).map((e) => `<a href="${esc(e.url)}"${e.url.startsWith("#") ? "" : ' target="_blank" rel="noopener"'}><span class="badge ${e.tone === "up" ? "tone-up" : e.tone === "down" ? "tone-down" : "frep"}">${esc(e.badge)}</span><span class="nm"><b>${esc(e.title)}</b><small>${esc(e.kind)} · ${esc(e.sub || "")}</small></span><span class="rt muted">${ago(e.at)}</span></a>`).join("")}</div>`

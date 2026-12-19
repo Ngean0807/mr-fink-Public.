@@ -25,7 +25,7 @@
     "EDGAR is re-read on a schedule; the page updates itself when a manager or company files.": "האתר בודק את מאגר הדיווחים של ה-SEC כל כמה דקות, והעמוד מתעדכן לבד כשמנהלת השקעות או חברה מדווחות.",
     "A saved copy of the data. The hosted version updates itself from EDGAR.": "עותק שמור של הנתונים. הגרסה שבאתר מתעדכנת לבד מה-SEC.",
     "Watchlist": "רשימת מעקב",
-    "Dictionary": "מילון", "Home": "בית", "Analysis": "ניתוח", "Ideas": "רעיונות", "Mine": "שלי", "Brief & charts": "תקציר וגרפים", "Search a stock, or ask a question": "חיפוש מניה, או שאלה", "Search or ask": "חיפוש או שאלה", "Search": "חיפוש", "Ask Trintel:": "שאלו את Trintel:", "In this section": "בחלק הזה",
+    "Dictionary": "מילון", "Home": "בית", "Analysis": "ניתוח", "Insights": "תובנות", "For You": "בשבילך", "Portfolio": "התיק", "Brief & charts": "תקציר וגרפים", "Search a stock, or ask a question": "חיפוש מניה, או שאלה", "Search or ask": "חיפוש או שאלה", "Search": "חיפוש", "Ask Trintel:": "שאלו את Trintel:", "In this section": "בחלק הזה",
     "key terms": "מונחי יסוד",
     "Emerging": "צומחות",
     "ETFs": "קרנות סל",
